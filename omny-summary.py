@@ -130,7 +130,7 @@ def omny_summary(df: DataFrame, future_card: bool):
     print(f" last: {trip_times[0]}")
     print()
 
-    mode = df["Mode"].value_counts()
+    mode = df["Mode"].value_counts().rename(index={"Light Rail": "JFK AirTrain"})
     print(mode.to_string())
     print()
 
