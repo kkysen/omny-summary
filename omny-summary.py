@@ -8,7 +8,6 @@
 # ///
 
 from dataclasses import dataclass
-from datetime import datetime
 from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 from pathlib import Path
 import re
@@ -16,7 +15,7 @@ from typing import Self, cast
 from zipfile import ZipFile, is_zipfile
 from zoneinfo import ZoneInfo
 import pandas as pd
-from pandas import DataFrame, Series
+from pandas import DataFrame, Series, Timestamp
 import typer
 from typer import Option
 
@@ -39,6 +38,7 @@ class FareCapResult:
     capped_fare: Decimal
     caps_hit: int
     rides: int
+    days: int
 
     def fare_saved(self) -> Decimal:
         return self.uncapped_fare - self.capped_fare
@@ -48,9 +48,12 @@ class FareCapResult:
 
     def fare_per_ride(self) -> Decimal:
         return round_to_cent(self.capped_fare / self.rides)
+    
+    def max_fare_caps(self) -> int:
+        return self.days // self.cap.days
 
     def __str__(self) -> str:
-        return f"${self.uncapped_fare} capped to ${self.capped_fare} (${self.fare_saved()} saved, {self.fare_saved_percent()}%, ${self.fare_per_ride()}/ride) with {self.caps_hit} caps using a fare cap of ${self.cap.cap} per {self.cap.days} days"
+        return f"${self.uncapped_fare} capped to ${self.capped_fare} (${self.fare_saved()} saved, {self.fare_saved_percent()}%, ${self.fare_per_ride()}/ride) with {self.caps_hit}/{self.max_fare_caps()} caps using a fare cap of ${self.cap.cap} per {self.cap.days} days"
 
 
 @dataclass(init=False)
@@ -82,7 +85,7 @@ class FareCap:
         return cls(days=days, cap=cap)
 
     def calculate_savings(self, df: DataFrame):
-        first: datetime = datetime.min
+        first = Timestamp.min
         trips = 0
         rides = 0
 
@@ -90,8 +93,12 @@ class FareCap:
         total_capped_fare = Decimal(0)
         caps_hit = 0
 
+        first_trip_time: Timestamp = df.iloc[-1]["Trip Time"]
+        last_trip_time: Timestamp = df.iloc[0]["Trip Time"]
+        days = (last_trip_time - first_trip_time).round("1D").days
+
         for i, trip in df.iloc[::-1].iterrows():
-            time: datetime = trip["Trip Time"]
+            time: Timestamp = trip["Trip Time"]
             mode = trip["Mode"]
             product_type = trip["Product Type"]
             _fare = Decimal(str(trip["Fare Amount ($)"]).lstrip("$"))
@@ -138,6 +145,7 @@ class FareCap:
             capped_fare=total_capped_fare,
             caps_hit=caps_hit,
             rides=rides,
+            days=days,
         )
 
 
@@ -149,12 +157,16 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
     weekly_cap = FareCap(days=7, cap=34)
     monthly_cap = FareCap(days=30, cap=132)
 
-    print(f"{len(df)} Trips")
+    trip_times: Series[Timestamp] = df["Trip Time"]
+    first_trip_time = trip_times.iloc[-1]
+    last_trip_time = trip_times.iloc[0]
+    total_days = (last_trip_time - first_trip_time).round("1D").days
+
+    print(f"{len(df)} trips in {total_days} days")
     print()
 
-    trip_times = df["Trip Time"].apply(lambda dt: dt.strftime("%m/%d/%Y %I:%M %p")).iloc
-    print(f"first: {trip_times[-1]}")
-    print(f" last: {trip_times[0]}")
+    print(f"first: {first_trip_time.strftime("%m/%d/%Y %I:%M %p")}")
+    print(f" last: {last_trip_time.strftime("%m/%d/%Y %I:%M %p")}")
     print()
 
     mode = df["Mode"].value_counts().rename(index={"Light Rail": "JFK AirTrain"})
