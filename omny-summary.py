@@ -156,6 +156,7 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
 
     weekly_cap = FareCap(days=7, cap=34)
     monthly_cap = FareCap(days=30, cap=132)
+    new_weekly_cap = FareCap(days=7, cap=35)
 
     trip_times: Series[Timestamp] = df["Trip Time"]
     first_trip_time = trip_times.iloc[-1]
@@ -217,12 +218,12 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
         print(f"      Fare per Ride: ${round_to_cent(fare_per_ride)}")
         print()
 
-    print(f"{weekly_cap.calculate_savings(df)}")
-    print(f"{monthly_cap.calculate_savings(df)}")
+    for cap in [weekly_cap, monthly_cap, new_weekly_cap]:
+        print(f"{cap.calculate_savings(df)}")
     if other_fare_caps:
         print()
-    for fare_cap in other_fare_caps:
-        print(f"{fare_cap.calculate_savings(df)}")
+    for cap in other_fare_caps:
+        print(f"{cap.calculate_savings(df)}")
 
 
 def main(
