@@ -157,10 +157,11 @@ def omny_summary(df: DataFrame, future_card: bool):
 
     fare = df["Fare Amount ($)"].str.replace("$", "", regex=False).apply(Decimal)
     total_fare = cast(Decimal, fare.sum())
-    uncapped_fare = (
-        product_type["PAYGO"] + product_type["Free Trip – Weekly Fare Cap"]
+    fare_saved = (
+        product_type["Free Trip – Weekly Fare Cap"]
+        + fare_amount[f"${weekly_cap.last_fare}"]
     ) * FARE
-    fare_saved = uncapped_fare - total_fare
+    uncapped_fare = total_fare + fare_saved
     weeks_capped = fare_amount[f"${weekly_cap.last_fare}"]
     fare_per_ride = total_fare / len(fare)
     print(f"    Total Fare: ${total_fare}")
