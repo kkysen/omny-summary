@@ -84,7 +84,9 @@ class FareCap:
             product_type = trip["Product Type"]
             _fare = Decimal(str(trip["Fare Amount ($)"]).lstrip("$"))
             non_transfer = (
-                product_type == "PAYGO" or product_type == "Free Trip – Weekly Fare Cap"
+                product_type == "PAYGO"
+                or product_type == "Stored Value"
+                or product_type == "Free Trip – Weekly Fare Cap"
             )
 
             if not non_transfer:
