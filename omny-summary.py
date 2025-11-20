@@ -72,7 +72,7 @@ class FareCap:
         for i, trip in df.iloc[::-1].iterrows():
             time: datetime = trip["Trip Time"]
             product_type = trip["Product Type"]
-            fare = Decimal(str(trip["Fare Amount ($)"]).lstrip("$"))
+            _fare = Decimal(str(trip["Fare Amount ($)"]).lstrip("$"))
             non_transfer = (
                 product_type == "PAYGO" or product_type == "Free Trip – Weekly Fare Cap"
             )
