@@ -181,6 +181,8 @@ def omny_summary(df: DataFrame, future_card: bool):
         print(
             f"   Combined Savings: ${future_fare_saved + fare_saved}, {percent(future_fare_saved + fare_saved, uncapped_fare)}%"
         )
+        fare_per_ride = (total_fare - future_fare_saved) / len(fare)
+        print(f"      Fare per Ride: ${round_to_cent(fare_per_ride)}")
         print()
 
     print(f"{weekly_cap.calculate_savings(df)}")
