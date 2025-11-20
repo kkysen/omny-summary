@@ -11,12 +11,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 from pathlib import Path
-from typing import cast
+import re
+from typing import Self, cast
 from zipfile import ZipFile, is_zipfile
 from zoneinfo import ZoneInfo
 import pandas as pd
-import typer
 from pandas import DataFrame, Series
+import typer
+from typer import Option
 
 
 FARE = Decimal("2.90")
@@ -69,6 +71,15 @@ class FareCap:
             self.last_fare = FARE
         else:
             self.last_fare = self.cap - FARE * trips_round_down
+
+    @classmethod
+    def parse(cls, repr: str) -> Self:
+        match = re.fullmatch(r"^\$(\d+)/(\d+) days$", repr)
+        if not match:
+            raise ValueError(f"invalid {cls} format: {repr!r}")
+        cap = int(match.group(1))
+        days = int(match.group(2))
+        return cls(days=days, cap=cap)
 
     def calculate_savings(self, df: DataFrame):
         first: datetime = datetime.min
@@ -130,7 +141,7 @@ class FareCap:
         )
 
 
-def omny_summary(df: DataFrame, future_card: bool):
+def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap]):
     df["Trip Time"] = pd.to_datetime(df["Trip Time"]).dt.tz_convert(
         ZoneInfo("America/New_York")
     )
@@ -196,16 +207,28 @@ def omny_summary(df: DataFrame, future_card: bool):
 
     print(f"{weekly_cap.calculate_savings(df)}")
     print(f"{monthly_cap.calculate_savings(df)}")
+    if other_fare_caps:
+        print()
+    for fare_cap in other_fare_caps:
+        print(f"{fare_cap.calculate_savings(df)}")
 
 
-def main(trip_history_path: Path, future_card: bool = False):
+def main(
+    trip_history_path: Path,
+    future_card: bool = False,
+    fare_cap: list[str] = Option(
+        default=[], help="custom fare cap in the format $123/45 days"
+    ),
+):
     if is_zipfile(trip_history_path):
         with ZipFile(trip_history_path) as zip:
             with zip.open("trip_history.csv") as f:
                 df = pd.read_csv(f)
     else:
         df = pd.read_csv(trip_history_path)
-    omny_summary(df, future_card=future_card)
+
+    fare_caps = [FareCap.parse(cap) for cap in fare_cap]
+    omny_summary(df, future_card=future_card, other_fare_caps=fare_caps)
 
 
 if __name__ == "__main__":
