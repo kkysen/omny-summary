@@ -131,6 +131,7 @@ def omny_summary(df: DataFrame, future_card: bool):
     print()
 
     mode = df["Mode"].value_counts().rename(index={"Light Rail": "JFK AirTrain"})
+    mode["NYCT"] = mode["Subway"] + mode["Bus"]
     print(mode.to_string())
     print()
 
