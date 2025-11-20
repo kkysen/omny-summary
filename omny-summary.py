@@ -48,32 +48,34 @@ class FareCapResult:
 
     def fare_per_ride(self) -> Decimal:
         return round_to_cent(self.capped_fare / self.rides)
-    
+
     def max_fare_caps(self) -> int:
         return self.days // self.cap.days
 
     def __str__(self) -> str:
-        return f"${self.uncapped_fare} capped to ${self.capped_fare} (${self.fare_saved()} saved, {self.fare_saved_percent()}%, ${self.fare_per_ride()}/ride) with {self.caps_hit}/{self.max_fare_caps()} caps using a fare cap of ${self.cap.cap} per {self.cap.days} days"
+        return f"${self.uncapped_fare} capped to ${self.capped_fare} (${self.fare_saved()} saved, {self.fare_saved_percent()}%, ${self.fare_per_ride()}/ride) with {self.caps_hit}/{self.max_fare_caps()} caps using a fare of ${self.cap.fare} and cap of ${self.cap.cap} per {self.cap.days} days"
 
 
 @dataclass(init=False)
 class FareCap:
     days: int
     cap: Decimal
+    fare: Decimal
     trips: int
     last_fare: Decimal
 
-    def __init__(self, days: int, cap: int):
+    def __init__(self, days: int, cap: int, fare: Decimal = FARE):
         self.days = days
         self.cap = Decimal(cap)
-        self.trips = int((self.cap / FARE).quantize(Decimal(1), rounding=ROUND_UP))
+        self.fare = fare
+        self.trips = int((self.cap / self.fare).quantize(Decimal(1), rounding=ROUND_UP))
         trips_round_down = int(
-            (self.cap / FARE).quantize(Decimal(1), rounding=ROUND_DOWN)
+            (self.cap / self.fare).quantize(Decimal(1), rounding=ROUND_DOWN)
         )
         if trips_round_down == self.trips:
-            self.last_fare = FARE
+            self.last_fare = self.fare
         else:
-            self.last_fare = self.cap - FARE * trips_round_down
+            self.last_fare = self.cap - self.fare * trips_round_down
 
     @classmethod
     def parse(cls, repr: str) -> Self:
@@ -84,7 +86,7 @@ class FareCap:
         days = int(match.group(2))
         return cls(days=days, cap=cap)
 
-    def calculate_savings(self, df: DataFrame):
+    def calculate_savings(self, df: DataFrame) -> FareCapResult:
         first = Timestamp.min
         trips = 0
         rides = 0
@@ -113,7 +115,7 @@ class FareCap:
                 continue
 
             rides += 1
-            uncapped_fare = FARE
+            uncapped_fare = self.fare
 
             days_since_first = (time.date() - first.date()).days
             if days_since_first >= self.days:
@@ -123,7 +125,7 @@ class FareCap:
             else:
                 trips += 1
             if trips < self.trips:
-                capped_fare = FARE
+                capped_fare = self.fare
             elif trips == self.trips:
                 capped_fare = self.last_fare
                 caps_hit += 1
@@ -156,7 +158,7 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
 
     weekly_cap = FareCap(days=7, cap=34)
     monthly_cap = FareCap(days=30, cap=132)
-    new_weekly_cap = FareCap(days=7, cap=35)
+    new_weekly_cap = FareCap(days=7, cap=35, fare=Decimal("3.00"))
 
     trip_times: Series[Timestamp] = df["Trip Time"]
     first_trip_time = trip_times.iloc[-1]
