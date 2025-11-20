@@ -16,7 +16,7 @@ from zipfile import ZipFile, is_zipfile
 from zoneinfo import ZoneInfo
 import pandas as pd
 import typer
-from pandas import DataFrame
+from pandas import DataFrame, Series
 
 
 FARE = Decimal("2.90")
@@ -81,15 +81,17 @@ class FareCap:
 
         for i, trip in df.iloc[::-1].iterrows():
             time: datetime = trip["Trip Time"]
+            mode = trip["Mode"]
             product_type = trip["Product Type"]
             _fare = Decimal(str(trip["Fare Amount ($)"]).lstrip("$"))
+            nyct = mode == "Subway" or mode == "Bus"
             non_transfer = (
                 product_type == "PAYGO"
                 or product_type == "Stored Value"
                 or product_type == "Free Trip – Weekly Fare Cap"
             )
 
-            if not non_transfer:
+            if not nyct or not non_transfer:
                 continue
 
             rides += 1
@@ -157,7 +159,10 @@ def omny_summary(df: DataFrame, future_card: bool):
     print(fare_amount.to_string())
     print()
 
-    fare = df["Fare Amount ($)"].str.replace("$", "", regex=False).apply(Decimal)
+    def calc_fare(df: DataFrame) -> Series:
+        return df["Fare Amount ($)"].str.replace("$", "", regex=False).apply(Decimal)
+
+    fare = calc_fare(df)
     total_fare = cast(Decimal, fare.sum())
     fare_saved = (
         product_type["Free Trip – Weekly Fare Cap"]
@@ -165,7 +170,9 @@ def omny_summary(df: DataFrame, future_card: bool):
     ) * FARE
     uncapped_fare = total_fare + fare_saved
     weeks_capped = fare_amount[f"${weekly_cap.last_fare}"]
-    fare_per_ride = total_fare / len(fare)
+    nyct_fare = calc_fare(df[df["Mode"].isin(["Subway", "Bus"])])
+    total_nyct_fare = cast(Decimal, nyct_fare.sum())
+    fare_per_ride = total_nyct_fare / len(nyct_fare)
     print(f"    Total Fare: ${total_fare}")
     print(f"  Weeks Capped: {weeks_capped}")
     print(f"Fare Cap Saved: ${fare_saved}, {percent(fare_saved, uncapped_fare)}%")
@@ -183,7 +190,7 @@ def omny_summary(df: DataFrame, future_card: bool):
         print(
             f"   Combined Savings: ${future_fare_saved + fare_saved}, {percent(future_fare_saved + fare_saved, uncapped_fare)}%"
         )
-        fare_per_ride = (total_fare - future_fare_saved) / len(fare)
+        fare_per_ride = (total_nyct_fare - future_fare_saved) / len(nyct_fare)
         print(f"      Fare per Ride: ${round_to_cent(fare_per_ride)}")
         print()
 
