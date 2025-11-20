@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 from pathlib import Path
+from typing import cast
 from zipfile import ZipFile, is_zipfile
 from zoneinfo import ZoneInfo
 import pandas as pd
@@ -144,7 +145,7 @@ def omny_summary(df: DataFrame, future_card: bool):
     print()
 
     fare = df["Fare Amount ($)"].str.replace("$", "", regex=False).apply(Decimal)
-    total_fare = fare.sum()
+    total_fare = cast(Decimal, fare.sum())
     uncapped_fare = (
         product_type["PAYGO"] + product_type["Free Trip – Weekly Fare Cap"]
     ) * FARE
