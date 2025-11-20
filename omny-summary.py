@@ -22,8 +22,12 @@ from pandas import DataFrame
 FARE = Decimal("2.90")
 
 
+def round_to_cent(amount: Decimal) -> Decimal:
+    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 def percent(fraction: Decimal, total: Decimal) -> Decimal:
-    return ((fraction / total) * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return round_to_cent((fraction / total) * 100)
 
 
 @dataclass
@@ -32,6 +36,7 @@ class FareCapResult:
     uncapped_fare: Decimal
     capped_fare: Decimal
     caps_hit: int
+    rides: int
 
     def fare_saved(self) -> Decimal:
         return self.uncapped_fare - self.capped_fare
@@ -39,8 +44,11 @@ class FareCapResult:
     def fare_saved_percent(self) -> Decimal:
         return percent(self.fare_saved(), self.uncapped_fare)
 
+    def fare_per_ride(self) -> Decimal:
+        return round_to_cent(self.capped_fare / self.rides)
+
     def __str__(self) -> str:
-        return f"${self.uncapped_fare} capped to ${self.capped_fare} (${self.fare_saved()} saved, {self.fare_saved_percent()}%) with {self.caps_hit} caps using a fare cap of ${self.cap.cap} per {self.cap.days} days"
+        return f"${self.uncapped_fare} capped to ${self.capped_fare} (${self.fare_saved()} saved, {self.fare_saved_percent()}%, ${self.fare_per_ride()}/ride) with {self.caps_hit} caps using a fare cap of ${self.cap.cap} per {self.cap.days} days"
 
 
 @dataclass(init=False)
@@ -65,6 +73,7 @@ class FareCap:
     def calculate_savings(self, df: DataFrame):
         first: datetime = datetime.min
         trips = 0
+        rides = 0
 
         total_uncapped_fare = Decimal(0)
         total_capped_fare = Decimal(0)
@@ -81,6 +90,7 @@ class FareCap:
             if not non_transfer:
                 continue
 
+            rides += 1
             uncapped_fare = FARE
 
             days_since_first = (time.date() - first.date()).days
@@ -112,6 +122,7 @@ class FareCap:
             uncapped_fare=total_uncapped_fare,
             capped_fare=total_capped_fare,
             caps_hit=caps_hit,
+            rides=rides,
         )
 
 
@@ -151,10 +162,12 @@ def omny_summary(df: DataFrame, future_card: bool):
     ) * FARE
     fare_saved = uncapped_fare - total_fare
     weeks_capped = fare_amount[f"${weekly_cap.last_fare}"]
+    fare_per_ride = total_fare / len(fare)
     print(f"    Total Fare: ${total_fare}")
     print(f"  Weeks Capped: {weeks_capped}")
     print(f"Fare Cap Saved: ${fare_saved}, {percent(fare_saved, uncapped_fare)}%")
     print(f" Uncapped Fare: ${uncapped_fare}")
+    print(f" Fare per Ride: ${round_to_cent(fare_per_ride)}")
     print()
 
     if future_card:
