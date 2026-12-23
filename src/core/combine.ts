@@ -62,6 +62,23 @@ export function combineTrips(exports: readonly Export[]): Trip[] {
   return [...trips.values()].sort((a, b) => compare(a.time, b.time));
 }
 
+/** Join the periods that overlap or touch, earliest first. */
+export function mergePeriods(periods: readonly Period[]): Period[] {
+  const merged: Period[] = [];
+  for (const period of periods.toSorted((a, b) => compare(a.start, b.start))) {
+    const last = merged.at(-1);
+    if (last && period.start <= last.end) {
+      merged[merged.length - 1] = {
+        start: last.start,
+        end: later(last.end, period.end),
+      };
+    } else {
+      merged.push(period);
+    }
+  }
+  return merged;
+}
+
 /**
  * The periods the exports cover, with overlapping ones merged.
  * They're limited to between the first and last trip.
@@ -91,20 +108,7 @@ export function coveredPeriods(exports: readonly Export[]): Period[] {
     .map(({ start, end }) => ({
       start: later(start, all.start),
       end: earlier(end, all.end),
-    }))
-    .sort((a, b) => compare(a.start, b.start));
+    }));
 
-  const merged: Period[] = [];
-  for (const period of periods) {
-    const last = merged.at(-1);
-    if (last && period.start <= last.end) {
-      merged[merged.length - 1] = {
-        start: last.start,
-        end: later(last.end, period.end),
-      };
-    } else {
-      merged.push(period);
-    }
-  }
-  return merged;
+  return mergePeriods(periods);
 }

@@ -67,6 +67,16 @@ export function newYorkTime(ms: number): LocalTime {
   return `${year}-${month}-${day} ${hour}:${minute}:${second}` as LocalTime;
 }
 
+export function startOf(date: LocalDate): LocalTime {
+  return `${date} 00:00:00` as LocalTime;
+}
+
+/** New York's offset from UTC when `date` starts, like `-04:00`. */
+export function offsetAtStartOf(date: LocalDate): "-04:00" | "-05:00" {
+  const summer = asUtc(date) + 4 * 60 * 60 * 1000;
+  return newYorkTime(summer) === startOf(date) ? "-04:00" : "-05:00";
+}
+
 /**
  * Parse a trip's time, or return `null` if it isn't one.
  * Older exports have UTC times with an offset, like `2025-08-13T18:08:28+00:00`.

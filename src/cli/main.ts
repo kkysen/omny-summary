@@ -3,6 +3,7 @@ import { ReferenceConflictError } from "../core/combine.ts";
 import { UnknownFareError } from "../core/fares.ts";
 import { NoTripsError } from "../core/summary.ts";
 import type { Command, Result } from "./command.ts";
+import { downloadCommand, signOutCommand } from "./download.ts";
 import { InputError, UsageError } from "./errors.ts";
 import { folderCommand } from "./folder.ts";
 import { importCommand } from "./import.ts";
@@ -14,12 +15,18 @@ const USAGE = `\
 Usage: omny <command> [options]
 
 Commands:
+  download            Download your whole OMNY history to the folder your exports
+                      are kept in, or only what it doesn't have yet.
+                      You sign in to OMNY yourself, in a browser window.
+                      Use your email and password, not Google.
   summary [files...]  Summarize your OMNY trip history, from the files given,
                       or from the folder your exports are kept in.
   import <files...>   Copy exports into that folder, named by their dates.
                       The originals aren't changed.
   status              Show what the exports in the folder cover, and any gaps.
   folder [path]       Show the folder, or use another one from now on.
+  sign-out            Delete the browser profile used for downloads,
+                      which can stay signed in to OMNY for a while.
 
 Files are exports from omny.info: zips, .csvs, or a mix.
 They can overlap and be in any order, and a zip can have several exports in it.
@@ -27,6 +34,10 @@ They can overlap and be in any order, and a zip can have several exports in it.
 Options:
   --folder <path>            Use this folder, only this time.
   -h, --help                 Show this help.
+
+Options for download:
+  --browser <path>           Use this browser: Chrome, or one based on it.
+                             The default is the first one found.
 
 Options for summary:
   --from YYYY-MM-DD          Leave out trips before this day.
@@ -45,10 +56,12 @@ Colors and bars are only used in a terminal. Set $NO_COLOR to turn colors off th
 `;
 
 const COMMANDS: ReadonlyMap<string, Command> = new Map([
+  ["download", downloadCommand],
   ["summary", summaryCommand],
   ["import", importCommand],
   ["status", statusCommand],
   ["folder", folderCommand],
+  ["sign-out", signOutCommand],
 ]);
 
 async function main([name, ...args]: string[]): Promise<Result> {

@@ -11,7 +11,7 @@ import type { ExportFile } from "./files.ts";
 export const FOLDER_OPTION = { folder: { type: "string" } } as const;
 
 /** `$XDG_*_HOME`, which has to be absolute, or its default. */
-function baseFolder(variable: string, fallback: string): string {
+export function baseFolder(variable: string, fallback: string): string {
   const path = Bun.env[variable];
   return path && isAbsolute(path) ? path : join(homedir(), fallback);
 }
