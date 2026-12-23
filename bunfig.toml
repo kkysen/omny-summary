@@ -1,0 +1,11 @@
+[lint]
+typeAware = true
+
+[lint.rules]
+"eqeqeq" = "error"
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-non-null-assertion" = "error"
+"@typescript-eslint/switch-exhaustiveness-check" = "error"
+
+[test]
+coverageSkipTestFiles = true

@@ -1,0 +1,10 @@
+{
+  // The core runs in both Bun and browsers, so it can only use what both have.
+  // `WebWorker` has the web APIs that Bun has too, such as `TextDecoder`, but no page.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "WebWorker"],
+    "types": []
+  },
+  "include": ["."]
+}

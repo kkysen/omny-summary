@@ -1,0 +1,8 @@
+node_modules/
+coverage/
+dist/
+.scratch/
+
+# This repo is public, so never commit real exports.
+*.zip
+*.csv

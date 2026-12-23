@@ -1,0 +1,106 @@
+/** A day as `YYYY-MM-DD`, so comparing strings compares days. */
+export type LocalDate = string & { readonly LocalDate: unique symbol };
+
+/**
+ * A time in New York as `YYYY-MM-DD HH:MM:SS`, so comparing strings compares times.
+ * There's no offset, so the two 1 AMs when daylight saving time ends are the same,
+ * as in OMNY's newer exports.
+ */
+export type LocalTime = string & { readonly LocalTime: unique symbol };
+
+export interface Period {
+  readonly start: LocalTime;
+  readonly end: LocalTime;
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const NEW_YORK = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+/** Milliseconds since 1970 if `time` were in UTC. The computer's time zone doesn't matter. */
+function asUtc(time: LocalDate | LocalTime): number {
+  return Date.parse(`${time.slice(0, 10)}T${time.slice(11) || "00:00:00"}Z`);
+}
+
+/** Parse `YYYY-MM-DD HH:MM:SS`, or return `null` if it isn't a real time. */
+export function parseLocalTime(text: string): LocalTime | null {
+  if (!/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(text)) {
+    return null;
+  }
+  const time = text as LocalTime;
+  const ms = asUtc(time);
+  // `Date` turns February 30 into March 2, so check that it's unchanged.
+  const isReal =
+    !Number.isNaN(ms) &&
+    new Date(ms).toISOString().slice(0, 19).replace("T", " ") === text;
+  return isReal ? time : null;
+}
+
+export function parseLocalDate(text: string): LocalDate | null {
+  return parseLocalTime(`${text} 00:00:00`) && (text as LocalDate);
+}
+
+/** The time in New York at a number of milliseconds since 1970 in UTC. */
+export function newYorkTime(ms: number): LocalTime {
+  const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+  for (const { type, value } of NEW_YORK.formatToParts(ms)) {
+    parts[type] = value;
+  }
+  const { year, month, day, hour, minute, second } = parts;
+  return `${year}-${month}-${day} ${hour}:${minute}:${second}` as LocalTime;
+}
+
+/**
+ * Parse a trip's time, or return `null` if it isn't one.
+ * Older exports have UTC times with an offset, like `2025-08-13T18:08:28+00:00`.
+ * Newer ones have New York times without one, like `2025-08-13 14:08:28`.
+ */
+export function parseTripTime(text: string): LocalTime | null {
+  const match = /^(.{10})T(.{8})(?:Z|([+-])(\d\d):(\d\d))$/.exec(text);
+  if (!match) {
+    return parseLocalTime(text);
+  }
+  const [, date, clock, sign, hours, minutes] = match;
+  const time = parseLocalTime(`${date} ${clock}`);
+  if (time === null) {
+    return null;
+  }
+  const offsetMinutes = Number(hours ?? 0) * 60 + Number(minutes ?? 0);
+  return newYorkTime(
+    asUtc(time) - (sign === "-" ? -1 : 1) * offsetMinutes * 60 * 1000,
+  );
+}
+
+export function dateOf(time: LocalTime): LocalDate {
+  return time.slice(0, 10) as LocalDate;
+}
+
+/** How many days later `end` is than `start`. For times, this can have a fraction. */
+export function daysBetween<T extends LocalDate | LocalTime>(
+  start: T,
+  end: T,
+): number {
+  return (asUtc(end) - asUtc(start)) / MS_PER_DAY;
+}
+
+/** Days since Monday, so 0 is Monday and 6 is Sunday. */
+export function weekday(date: LocalDate): number {
+  return (new Date(asUtc(date)).getUTCDay() + 6) % 7;
+}
+
+export function earlier(a: LocalTime, b: LocalTime): LocalTime {
+  return a < b ? a : b;
+}
+
+export function later(a: LocalTime, b: LocalTime): LocalTime {
+  return a > b ? a : b;
+}
