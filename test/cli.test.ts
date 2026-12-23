@@ -78,6 +78,15 @@ test("the whole summary", async () => {
   expect(result.stdout).toMatchSnapshot();
 });
 
+test("--fare-cap for each calendar month", async () => {
+  const args = ["new.zip", "old.csv", "--fare-cap", "$3 fare, $5/month"];
+  const { stdout, stderr, exitCode } = await omny("summary", ...args);
+  expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
+  expect(stdout).toMatch(/\$3 fare, \$5\/month +2 rides in a calendar month/);
+  const json = await omny("summary", ...args, "--json");
+  expect(json.stdout).toContain('"days": "month"');
+});
+
 test("--json", async () => {
   const args = ["new.zip", "old.csv", "--fare-cap", "$5/30 days", "--json"];
   const { stdout, stderr, exitCode } = await omny("summary", ...args);

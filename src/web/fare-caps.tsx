@@ -5,6 +5,7 @@ import {
   changeRides,
   FARE_CAP_PRESETS,
   type FareCap,
+  type FareCapPreset,
   type FareCapResult,
   simulateFareCap,
 } from "../core/fare-cap.ts";
@@ -15,6 +16,7 @@ import { dateOf } from "../core/time.ts";
 import { realFares } from "../core/weekly-cap.ts";
 import {
   fareCapDescription,
+  fareCapLength,
   fareCapText,
   PASS_NOTE,
 } from "../display/fare-cap-text.ts";
@@ -31,7 +33,17 @@ import {
   MIN_RIDE_CHANGE,
 } from "./address.ts";
 
-const NEW_CAP: FareCap = { days: 7, cap: 3500, fare: 300 };
+/** Ones to start from and change. They come after the presets in the list. */
+const NEW_CAPS: readonly FareCapPreset[] = [
+  {
+    name: "Make your own, for a number of days",
+    cap: { days: 7, cap: 3500, fare: 300 },
+  },
+  {
+    name: "Make your own, for each calendar month",
+    cap: { days: "month", cap: 13500, fare: 300 },
+  },
+];
 
 interface NumberFieldProps {
   readonly label: string;
@@ -109,13 +121,15 @@ function Editor({ cap, onChange }: EditorProps) {
             step="0.01"
             onChange={(dollars) => onChange({ ...cap, cap: toCents(dollars) })}
           />
-          <NumberField
-            label="Days"
-            value={cap.days}
-            max={366}
-            step="1"
-            onChange={(days) => onChange({ ...cap, days })}
-          />
+          {cap.days !== "month" && (
+            <NumberField
+              label="Days"
+              value={cap.days}
+              max={366}
+              step="1"
+              onChange={(days) => onChange({ ...cap, days })}
+            />
+          )}
         </>
       )}
     </div>
@@ -163,7 +177,7 @@ function detailOf({ cap, capsHit, breakEvenRides }: FareCapResult): string {
     ...(breakEvenRides === null
       ? []
       : [
-          `It saves money from ${formatCount(breakEvenRides)} rides in ${formatCount(cap.days)} ${cap.days === 1 ? "day" : "days"}.`,
+          `It saves money from ${formatCount(breakEvenRides)} rides in ${fareCapLength(cap)}.`,
         ]),
   ].join(" ");
 }
@@ -313,8 +327,11 @@ export function FareCaps({ summary, address, onChange }: FareCapsProps) {
         <select
           value={-1}
           onChange={({ currentTarget }) => {
-            const preset = FARE_CAP_PRESETS[Number(currentTarget.value)];
-            add(preset?.cap ?? NEW_CAP, preset === undefined);
+            const i = Number(currentTarget.value);
+            const choice = [...FARE_CAP_PRESETS, ...NEW_CAPS][i];
+            if (choice) {
+              add(choice.cap, i >= FARE_CAP_PRESETS.length);
+            }
             // Choosing the same one again should work too.
             currentTarget.value = "-1";
           }}
@@ -322,7 +339,11 @@ export function FareCaps({ summary, address, onChange }: FareCapsProps) {
           <option value={-1} disabled>
             Choose one…
           </option>
-          <option value={FARE_CAP_PRESETS.length}>Make your own</option>
+          {NEW_CAPS.map(({ name }, i) => (
+            <option key={name} value={FARE_CAP_PRESETS.length + i}>
+              {name}
+            </option>
+          ))}
           {FARE_CAP_PRESETS.map(({ name, cap }, i) => (
             <option key={name} value={i}>
               {name}: {fareCapDescription(cap)}

@@ -17,6 +17,8 @@ const OTHERS: readonly FareCap[] = [
   { days: 1, cap: 1050, fare: null },
   { days: 14, cap: 6000, fare: 295, fromMonday: true, isPass: true },
   { days: 7, cap: null, fare: 300 },
+  { days: "month", cap: 13500, fare: 300 },
+  { days: "month", cap: 13200, fare: null, isPass: true },
 ];
 
 test("a cap's text can be read again", () => {
@@ -32,11 +34,15 @@ test("a cap's text can be read again", () => {
     "$10.50/1 day",
     "$60/14-day pass from Monday at $2.95",
     "no cap at $3.00",
+    "$135/month at $3.00",
+    "$132/month pass",
   ]);
   expect(OTHERS.map(fareCapDescription)).toEqual([
     "Real fares, $10.50/1 day",
     "$60/14-day pass from Monday",
     "$3 fare, no cap",
+    "$3 fare, $135/month",
+    "$132/month pass",
   ]);
   for (const example of FARE_CAP_EXAMPLES) {
     expect(parseFareCap(example)).not.toBeNull();
@@ -49,6 +55,9 @@ test.each([
   "$0/7 days",
   "$5/0 days",
   "$5/7",
+  "$0/month",
+  "$5/2 month",
+  "$5/month from Monday",
   "5/7 days",
   "$5/7 days at 3",
   "$5/7 days at $0.00",

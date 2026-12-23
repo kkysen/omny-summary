@@ -9,6 +9,7 @@ import {
   daysBetween,
   isInRange,
   type LocalDate,
+  startOfMonth,
   weekday,
 } from "./time.ts";
 import { byCard } from "./weekly-cap.ts";
@@ -17,10 +18,14 @@ import { byCard } from "./weekly-cap.ts";
 export interface FareCap {
   /** The most to pay in `days`, or what a pass costs. If `null`, there's no limit. */
   readonly cap: Cents | null;
-  readonly days: number;
+  /** How long it lasts from the first ride, or `month` for each calendar month. */
+  readonly days: number | "month";
   /** If `null`, the fare on each ride's date. */
   readonly fare: Cents | null;
-  /** If the days start on the Monday before the first ride, not on the ride itself. */
+  /**
+   * If the days start on the Monday before the first ride, not on the ride itself.
+   * It doesn't matter for calendar months.
+   */
   readonly fromMonday?: boolean;
   /** If it's paid for in full on the first ride, like an unlimited MetroCard. */
   readonly isPass?: boolean;
@@ -85,6 +90,21 @@ export interface FareCapResult {
   readonly breakEvenRides: number | null;
 }
 
+/** The first day of the cap that starts with a ride on `date`. */
+function capStart({ days, fromMonday }: FareCap, date: LocalDate): LocalDate {
+  if (days === "month") {
+    return startOfMonth(date);
+  }
+  return fromMonday ? addDays(date, -weekday(date)) : date;
+}
+
+/** If a cap that started on `start` is over by `date`. */
+function isOver({ days }: FareCap, start: LocalDate, date: LocalDate): boolean {
+  return days === "month"
+    ? startOfMonth(date) !== start
+    : daysBetween(start, date) >= days;
+}
+
 /**
  * What `rides`, oldest first and without transfers, would have cost with `cap`.
  * Only the ones in `range` are added up, but the ones before it can count toward the same cap.
@@ -108,8 +128,8 @@ export function simulateFareCap(
     let spent = 0;
     for (const ride of cardRides) {
       const date = dateOf(ride.time);
-      if (first === null || daysBetween(first, date) >= cap.days) {
-        first = cap.fromMonday ? addDays(date, -weekday(date)) : date;
+      if (first === null || isOver(cap, first, date)) {
+        first = capStart(cap, date);
         spent = 0;
       }
       const fare = cap.fare ?? fareOn(date);

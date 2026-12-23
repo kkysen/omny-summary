@@ -149,6 +149,10 @@ export function startOfWeek(date: LocalDate, start = 0): LocalDate {
   return addDays(date, -((weekday(date) - start + 7) % 7));
 }
 
+export function startOfMonth(date: LocalDate): LocalDate {
+  return `${date.slice(0, 7)}-01` as LocalDate;
+}
+
 export function earlier(a: LocalTime, b: LocalTime): LocalTime {
   return a < b ? a : b;
 }

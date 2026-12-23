@@ -11,7 +11,11 @@ import type { LocalDate } from "../core/time.ts";
 import type { realFares, WeeklyCapDifference } from "../core/weekly-cap.ts";
 import { currentWeekNote, untilFreeText } from "../display/current-week.ts";
 import { splitCostText } from "../display/cards.ts";
-import { fareCapDescription, PASS_NOTE } from "../display/fare-cap-text.ts";
+import {
+  fareCapDescription,
+  fareCapLength,
+  PASS_NOTE,
+} from "../display/fare-cap-text.ts";
 import {
   cardName,
   formatCount,
@@ -431,7 +435,7 @@ function fareCaps(
       hasBreakEven.map(({ cap, breakEvenRides }) => ({
         cells: [
           fareCapDescription(cap),
-          `${formatCount(breakEvenRides ?? 0)} rides in ${formatCount(cap.days)} ${cap.days === 1 ? "day" : "days"}`,
+          `${formatCount(breakEvenRides ?? 0)} rides in ${fareCapLength(cap)}`,
         ],
       })),
     ),

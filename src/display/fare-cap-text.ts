@@ -1,5 +1,6 @@
 import type { FareCap } from "../core/fare-cap.ts";
 import { type Cents, formatDollars } from "../core/money.ts";
+import { formatCount } from "./format.ts";
 
 /**
  * `--fare-cap` and the website's links both take either form of a cap's text:
@@ -7,13 +8,14 @@ import { type Cents, formatDollars } from "../core/money.ts";
  */
 const DOLLARS = String.raw`\$(\d{1,5}(?:\.\d\d)?)`;
 const CAP = new RegExp(
-  `^(?:${DOLLARS} fare, |real fares, )?(?:no cap|${DOLLARS}/(\\d{1,3})(?: days?|(-day pass))( from Monday)?)(?: at ${DOLLARS})?$`,
+  `^(?:${DOLLARS} fare, |real fares, )?(?:no cap|${DOLLARS}/(?:(month)( pass)?|(\\d{1,3})(?: days?|(-day pass))( from Monday)?))(?: at ${DOLLARS})?$`,
   "i",
 );
 
 export const FARE_CAP_EXAMPLES = [
   "$3 fare, $35/7 days",
   "$123/45 days",
+  "$135/month",
   "$2.75 fare, $33/7 days from Monday",
   "$132/30-day pass",
   "no cap",
@@ -28,13 +30,24 @@ export function parseFareCap(text: string): FareCap | null {
   if (!match) {
     return null;
   }
-  const [, fareFirst, amount, dayCount, pass, monday, fareLast] = match;
+  const [
+    ,
+    fareFirst,
+    amount,
+    month,
+    monthPass,
+    dayCount,
+    dayPass,
+    monday,
+    fareLast,
+  ] = match;
   if (fareFirst !== undefined && fareLast !== undefined) {
     return null;
   }
   const cap = parseAmount(amount);
   const fare = parseAmount(fareFirst ?? fareLast);
-  const days = Number(dayCount ?? 7);
+  const days = month === undefined ? Number(dayCount ?? 7) : "month";
+  const pass = monthPass ?? dayPass;
   if (cap === 0 || fare === 0 || days === 0) {
     return null;
   }
@@ -54,14 +67,24 @@ function amountText(amount: Cents): string {
   return formatDollars(amount).replace(/\.00$/, "");
 }
 
+function dayCountText(days: number): string {
+  return `${formatCount(days)} ${days === 1 ? "day" : "days"}`;
+}
+
+/** How long a cap lasts, for a sentence, like `7 days`. */
+export function fareCapLength({ days }: FareCap): string {
+  return days === "month" ? "a calendar month" : dayCountText(days);
+}
+
 /** Without the fare, for when that's next to it. */
 export function fareCapName({ cap, days, fromMonday, isPass }: FareCap) {
   if (cap === null) {
     return "no cap";
   }
-  const length = isPass
-    ? `${days}-day pass`
-    : `${days} ${days === 1 ? "day" : "days"}`;
+  if (days === "month") {
+    return `${amountText(cap)}/month${isPass ? " pass" : ""}`;
+  }
+  const length = isPass ? `${days}-day pass` : dayCountText(days);
   return `${amountText(cap)}/${length}${fromMonday ? " from Monday" : ""}`;
 }
 

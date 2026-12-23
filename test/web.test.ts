@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { FARE_CAP_PRESETS } from "../src/core/fare-cap.ts";
 import { csv, omnyZip } from "./exports.ts";
 
 let dir: string;
@@ -242,6 +243,18 @@ test("fares and caps can be changed, and are in the address", async () => {
     "[...document.querySelectorAll('.option button')].at(-1).click()",
   );
   await waitFor("!location.hash.includes('no+cap')");
+
+  // A calendar month has no number of days to change.
+  await type("Compare another", String(FARE_CAP_PRESETS.length + 1));
+  await waitForText("$3 fare, $135/month");
+  expect(await costs()).toContain("46 rides in a calendar month");
+  await type("Cap ($)", "99");
+  await waitForText("$3 fare, $99/month");
+  expect(await costs()).not.toContain("Days");
+  await view.evaluate(
+    "[...document.querySelectorAll('.option button')].at(-1).click()",
+  );
+  await waitFor("!location.hash.includes('month')");
 
   await view.evaluate(`(() => {
     const slider = document.querySelector("[type=range]");

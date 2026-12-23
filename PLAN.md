@@ -93,6 +93,7 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - A cap or pass has a text form, such as `$35/7 days at $3.00`,
   which the website's address uses, and a form to show, such as `$3 fare, $35/7 days`.
   `--fare-cap` takes either.
+  It lasts for a number of days from the first ride, or for each calendar month, as in `$135/month`.
 - Money is whole cents, never floating-point dollars.
 - Times are New York local times without an offset, as in the newer exports.
   Don't use `Date` for them, since it would apply the computer's own time zone.

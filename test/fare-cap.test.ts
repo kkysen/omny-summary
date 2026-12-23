@@ -57,6 +57,30 @@ test("weeks can start on the Monday before the first ride", () => {
   });
 });
 
+test("a cap can be for each calendar month", () => {
+  const trips = rides(
+    ["2024-12-31 08:00", 290],
+    ["2025-01-01 08:00", 290],
+    ["2025-01-31 23:59", 290],
+    ["2025-02-01 00:00", 290],
+    // The same month of another year.
+    ["2026-02-01 08:00", 290],
+  );
+  const cap = { days: "month", cap: 400, fare: 290 } as const;
+  expect(simulateFareCap(trips, cap)).toMatchObject({
+    cappedFare: 290 + 400 + 290 + 290,
+    capsHit: 1,
+  });
+  // 30 days from the first ride is different.
+  expect(simulateFareCap(trips, { ...cap, days: 30 }).cappedFare).toBe(
+    400 + 400 + 290,
+  );
+  expect(simulateFareCap(trips, { ...cap, isPass: true })).toMatchObject({
+    cappedFare: 1600,
+    capsHit: 4,
+  });
+});
+
 test("a pass is paid for once for every card, even if it isn't worth it", () => {
   const trips = rides(
     ["2025-03-01 08:00", 290],
