@@ -12,18 +12,18 @@ Once those work, add **OMNY Wrapped** to both.
 Each stage works on its own and is committed in pieces, one commit per separate change.
 Everything except Wrapped comes first.
 
-| Stage | What | Done when |
-|---|---|---|
-| 0 | Fix the Python script | Done |
-| 1 | [Port to Bun and TypeScript](#1-port-to-bun-and-typescript) | Its numbers match the Python script's on every export |
-| 2 | [Prettier CLI](#2-prettier-cli) | The summary is easy to read, and works in a pipe |
-| 3 | [Organize the exports](#3-organize-the-exports) | One folder holds the whole history, and adding a file is one command |
-| 4 | [Download everything from the CLI](#4-download-everything-from-the-cli) | One command gets the whole history, and can resume after a failure |
-| 5 | [Website](#5-website) | Dropping in files on GitHub Pages shows the summary |
-| 6 | [Download help on the website](#6-download-help-on-the-website) | The site gives the links needed, and tracks which files have arrived |
-| 7 | [Fare and cap controls](#7-fare-and-cap-controls) | Changing a fare or cap updates the results right away |
-| 8 | [More in the summary](#8-more-in-the-summary) | Cap progress, trends, and cards are in both |
-| 9 | [OMNY Wrapped](#9-omny-wrapped) | Both can show a year, defaulting to this year so far |
+| Stage | What                                                                    | Done when                                                            |
+| ----- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 0     | Fix the Python script                                                   | Done                                                                 |
+| 1     | [Port to Bun and TypeScript](#1-port-to-bun-and-typescript)             | Its numbers match the Python script's on every export                |
+| 2     | [Prettier CLI](#2-prettier-cli)                                         | The summary is easy to read, and works in a pipe                     |
+| 3     | [Organize the exports](#3-organize-the-exports)                         | One folder holds the whole history, and adding a file is one command |
+| 4     | [Download everything from the CLI](#4-download-everything-from-the-cli) | One command gets the whole history, and can resume after a failure   |
+| 5     | [Website](#5-website)                                                   | Dropping in files on GitHub Pages shows the summary                  |
+| 6     | [Download help on the website](#6-download-help-on-the-website)         | The site gives the links needed, and tracks which files have arrived |
+| 7     | [Fare and cap controls](#7-fare-and-cap-controls)                       | Changing a fare or cap updates the results right away                |
+| 8     | [More in the summary](#8-more-in-the-summary)                           | Cap progress, trends, and cards are in both                          |
+| 9     | [OMNY Wrapped](#9-omny-wrapped)                                         | Both can show a year, defaulting to this year so far                 |
 
 ## What we know about OMNY
 
@@ -55,12 +55,12 @@ Checked on 2026-12-23, without signing in unless noted:
 
 ### Fares and caps
 
-| From | Fare | Weekly cap | Week |
-|---|---|---|---|
-| 2019-05-31 | $2.75 | None | |
-| 2022-02-28 | $2.75 | $33 | Monday to Sunday |
-| 2023-08-20 | $2.90 | $34 | 7 days from the first ride |
-| 2026-01-04 | $3.00 | $35 | 7 days from the first ride |
+| From       | Fare  | Weekly cap | Week                       |
+| ---------- | ----- | ---------- | -------------------------- |
+| 2019-05-31 | $2.75 | None       |                            |
+| 2022-02-28 | $2.75 | $33        | Monday to Sunday           |
+| 2023-08-20 | $2.90 | $34        | 7 days from the first ride |
+| 2026-01-04 | $3.00 | $35        | 7 days from the first ride |
 
 Caps are per card.
 Transfers and group trips don't count toward them.
@@ -84,13 +84,37 @@ A straight port, with no new features, so any difference is a bug.
 - A bad file gives an error that names the file and says what's wrong with it.
 - Strict TypeScript, with outside data checked when it's read.
 
+**Tools**
+
+Use what Bun has built in for as much as possible, and add a package only when Bun can't do the job.
+Bun 1.5 has:
+
+| For                  | Use                                                         |
+| -------------------- | ----------------------------------------------------------- |
+| Type checking        | `bun check`                                                 |
+| Linting              | `bun lint`, with `--type-aware`                             |
+| Formatting           | `bun fmt`                                                   |
+| Tests                | `bun test`, with `--coverage`                               |
+| Running from source  | `bun run`                                                   |
+| A standalone CLI     | `bun compile`, which compiles ahead of time to machine code |
+| Building the website | `bun build`, with `--target=browser`                        |
+
+- `bun compile` is experimental, so the CLI also has to run from source.
+  Run the tests' sample exports through the compiled CLI too, and compare the output.
+  If it doesn't work, use `bun build --compile` without `--aot`.
+- `bun check --aot --explain` lists code that would compile to a slow path.
+- Pin the Bun version, so these work the same locally and on GitHub Actions.
+
 **Tests**
 
-- The repo is public, so **never commit real exports**. Tests use made-up trips.
+- The repo is public, so **never commit real exports**.
+  Tests use made-up trips, which can be based on real ones:
+  keep the patterns that matter, such as a week's order of rides and fares,
+  but change the dates and times, and make up the card and reference numbers.
 - Cover both time formats, overlaps, gaps, empty exports, the repeated hour when daylight saving time ends,
   each fare and cap change, and each kind of weekly cap difference.
 - Compare with the Python script on real exports locally, using a script that reads them from outside the repo.
-- Run type checking, linting, and tests on GitHub Actions.
+- Run `bun check`, `bun lint`, `bun fmt --check`, and `bun test` on GitHub Actions.
 
 Remove `omny-summary.py` once the numbers match.
 
@@ -149,14 +173,14 @@ Remove `omny-summary.py` once the numbers match.
 
 ## 5. Website
 
-- A static site on GitHub Pages, built with Bun and deployed by GitHub Actions from `main`.
+- A static site on GitHub Pages, built with `bun build` and deployed by GitHub Actions from `main`.
 - Drop in or pick any number of files or folders: zips, `.csv`s, or a mix, overlapping or not.
 - List each file with its dates and trip count.
   A bad one shows its error next to it, and doesn't stop the rest.
 - **Files never leave the browser**, and the page says so.
   No analytics, and no requests to other sites with anything from the files.
 - Optionally remember the files in this browser, off by default, with a button to delete them.
-- A button to try it with made-up data.
+- A button to try it with made-up data, the same as the tests use.
 - It works on phones, with a keyboard, and in light and dark mode.
 
 ## 6. Download help on the website
