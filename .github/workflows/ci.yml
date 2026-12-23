@@ -22,19 +22,10 @@ jobs:
       - run: bun fmt --check
       - run: bun test --coverage
 
-  deploy:
+  build:
     needs: check
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    # Finish one that has started, and then only do the newest.
-    concurrency: github-pages
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -45,5 +36,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+
+  # Separate from `build`, so running it again doesn't upload a second artifact, which it would refuse.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    # Finish one that has started, and then only do the newest.
+    concurrency: github-pages
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v5
