@@ -119,6 +119,12 @@ export function daysBetween<T extends LocalDate | LocalTime>(
   return (asUtc(end) - asUtc(start)) / MS_PER_DAY;
 }
 
+export function addDays(date: LocalDate, days: number): LocalDate {
+  return new Date(asUtc(date) + days * MS_PER_DAY)
+    .toISOString()
+    .slice(0, 10) as LocalDate;
+}
+
 /** Days since Monday, so 0 is Monday and 6 is Sunday. */
 export function weekday(date: LocalDate): number {
   return (new Date(asUtc(date)).getUTCDay() + 6) % 7;

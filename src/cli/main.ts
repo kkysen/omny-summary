@@ -7,9 +7,11 @@ import { type FareCap, simulateFareCap } from "../core/fare-cap.ts";
 import { UnknownFareError } from "../core/fares.ts";
 import { NoTripsError, summarize } from "../core/summary.ts";
 import { type LocalDate, parseLocalDate } from "../core/time.ts";
+import { trends } from "../core/trends.ts";
 import { summaryJson } from "./json.ts";
 import type { Output } from "./layout.ts";
 import { summaryText } from "./text.ts";
+import { TREND_CHOICES, type TrendChoice } from "./trends-text.ts";
 
 const USAGE = `\
 Usage: omny summary [options] <files...>
@@ -22,6 +24,9 @@ They can overlap and be in any order, and a zip can have several exports in it.
 Options:
   --from YYYY-MM-DD          Leave out trips before this day.
   --to YYYY-MM-DD            Leave out trips after this day.
+  --trends main|all|none     Which graphs of each year and month to show.
+                             The default is main: rides, what you paid,
+                             and the fare per ride.
   --fare-cap '$123/45 days'  Also show what another cap would have cost,
                              using the fare on each trip's date.
                              Can be given more than once.
@@ -74,6 +79,16 @@ function parseDate(option: string, text: string | undefined): LocalDate | null {
   return date;
 }
 
+function parseTrendChoice(text: string): TrendChoice {
+  const choice = TREND_CHOICES.find((choice) => choice === text);
+  if (choice === undefined) {
+    throw new UsageError(
+      `invalid --trends: ${JSON.stringify(text)}, expected ${TREND_CHOICES.join(", ")}`,
+    );
+  }
+  return choice;
+}
+
 function parseArguments(args: string[]) {
   try {
     return parseArgs({
@@ -82,6 +97,7 @@ function parseArguments(args: string[]) {
       options: {
         from: { type: "string" },
         to: { type: "string" },
+        trends: { type: "string", default: "main" },
         "fare-cap": { type: "string", multiple: true, default: [] },
         "future-card": { type: "boolean", default: false },
         json: { type: "boolean", default: false },
@@ -144,6 +160,7 @@ async function main(args: string[]): Promise<string> {
     throw new UsageError("missing files to summarize");
   }
   const otherCaps = values["fare-cap"].map(parseFareCap);
+  const shownTrends = parseTrendChoice(values.trends);
 
   const range = {
     from: parseDate("--from", values.from),
@@ -157,7 +174,15 @@ async function main(args: string[]): Promise<string> {
   const fareCaps = [...COMPARED_CAPS, ...otherCaps].map((cap) =>
     simulateFareCap(summary.allRides, cap, range),
   );
-  const options = { futureCard: values["future-card"], fareCaps };
+  const options = {
+    futureCard: values["future-card"],
+    fareCaps,
+    trends: {
+      years: trends(summary, "year"),
+      months: trends(summary, "month"),
+    },
+    shownTrends,
+  };
   return values.json
     ? summaryJson(summary, options)
     : summaryText(summary, options, detectOutput());

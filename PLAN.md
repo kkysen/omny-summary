@@ -178,7 +178,7 @@ In both the CLI and the website:
 
 - **This week's cap:** spent so far, rides left until they're free, and when the week ends,
   as of the newest export.
-- **Trends:** rides, spending, and fare per ride by month and year.
+- **Trends:** the CLI has these by month and year, so graph them on the website too.
 - **When you ride:** an hour by weekday heatmap.
 - **By card:** rides and spending on each, and what splitting rides between cards cost in missed caps.
 - **Odd charges:** the weekly cap check's list, with a button to copy it for a message to OMNY.

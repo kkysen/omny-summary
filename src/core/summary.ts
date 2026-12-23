@@ -12,8 +12,8 @@ import {
   type Period,
 } from "./time.ts";
 import {
+  capReachedDates,
   checkWeeklyCaps,
-  countWeeksCapped,
   type WeeklyCapCheck,
 } from "./weekly-cap.ts";
 
@@ -73,8 +73,13 @@ function isNyct(trip: Trip): boolean {
 }
 
 /** Newer exports list free transfers as `Stored Value` for $0.00, not `Free Transfer`. */
-function isTransfer(trip: Trip): boolean {
+export function isTransfer(trip: Trip): boolean {
   return trip.fare === 0 && trip.productType !== WEEKLY_CAP_TRIP;
+}
+
+/** What `rides` would have cost without the weekly cap. */
+export function uncappedFareOf(rides: readonly Trip[]): Cents {
+  return sum(rides.map((ride) => fareOn(dateOf(ride.time))));
 }
 
 function countValues<T>(values: readonly T[]): Count<T>[] {
@@ -123,9 +128,8 @@ export function summarize(
     fares: countValues(trips.map((trip) => trip.fare)),
     totalFare: sum(trips.map((trip) => trip.fare)),
     rideFare,
-    weeksCapped: countWeeksCapped(rides),
-    fareCapSaved:
-      sum(rides.map((ride) => fareOn(dateOf(ride.time)))) - rideFare,
+    weeksCapped: capReachedDates(rides).length,
+    fareCapSaved: uncappedFareOf(rides) - rideFare,
     weeklyCapCheck: checkWeeklyCaps(allRides, allPeriods, range),
   };
 }

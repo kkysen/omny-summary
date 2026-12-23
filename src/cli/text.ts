@@ -1,74 +1,27 @@
 import type { FareCapResult } from "../core/fare-cap.ts";
 import { fareOn } from "../core/fares.ts";
-import { type Cents, divideRounded, formatDollars } from "../core/money.ts";
+import type { Cents } from "../core/money.ts";
 import {
   type Count,
   futureCardSavings,
   type Summary,
 } from "../core/summary.ts";
-import { dateOf, type LocalDate, type LocalTime } from "../core/time.ts";
+import { dateOf } from "../core/time.ts";
 import type { WeeklyCapDifference } from "../core/weekly-cap.ts";
+import {
+  formatCount,
+  formatDate,
+  formatFares,
+  formatMoney,
+  formatPercent,
+  formatPerRide,
+  formatTime,
+} from "./format.ts";
 import { type Column, Layout, type Output, type Row } from "./layout.ts";
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+import { type TrendChoice, type Trends, trendsText } from "./trends-text.ts";
 
 const LABEL: Column = {};
 const NUMBER: Column = { align: "right" };
-
-function formatDate(date: LocalDate): string {
-  const [year, month, day] = date.split("-");
-  return `${MONTHS[Number(month) - 1]} ${day}, ${year}`;
-}
-
-/** Always as wide, so a column of them lines up. */
-function formatTime(time: LocalTime): string {
-  const hour = Number(time.slice(11, 13));
-  const hour12 = String(hour % 12 || 12).padStart(2);
-  return `${formatDate(dateOf(time))} ${hour12}:${time.slice(14, 16)} ${hour < 12 ? "AM" : "PM"}`;
-}
-
-function formatCount(count: number): string {
-  return count.toLocaleString("en-US");
-}
-
-/** With commas, unlike `formatDollars`. */
-function formatMoney(amount: Cents): string {
-  return formatDollars(amount).replace(/\d+/, (dollars) =>
-    formatCount(Number(dollars)),
-  );
-}
-
-function formatPercent(part: number, total: number): string {
-  const tenths = total === 0 ? 0 : divideRounded(part * 1000, total);
-  return `${(tenths / 10).toFixed(1)}%`;
-}
-
-function formatPerRide(fare: Cents, rides: number): string {
-  return rides === 0 ? "n/a" : formatMoney(divideRounded(fare, rides));
-}
-
-/** One amount, or the lowest and highest of several. */
-function formatFares(fares: readonly Cents[]): string {
-  if (fares.length === 0) {
-    return "";
-  }
-  const lowest = formatMoney(Math.min(...fares));
-  const highest = formatMoney(Math.max(...fares));
-  return lowest === highest ? lowest : `${lowest}–${highest}`;
-}
 
 function modeName(mode: string): string {
   switch (mode) {
@@ -393,6 +346,8 @@ function fareCaps(
 export interface SummaryOptions {
   readonly futureCard: boolean;
   readonly fareCaps: readonly FareCapResult[];
+  readonly trends: Trends;
+  readonly shownTrends: TrendChoice;
 }
 
 export function summaryText(
@@ -405,6 +360,7 @@ export function summaryText(
     overview(layout, summary),
     rides(layout, summary),
     money(layout, summary),
+    ...trendsText(layout, options.trends, options.shownTrends),
     weeklyCap(layout, summary),
     ...(options.futureCard ? [futureCard(layout, summary)] : []),
     fareCaps(layout, summary, options.fareCaps),

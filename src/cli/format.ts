@@ -1,0 +1,66 @@
+import { type Cents, divideRounded, formatDollars } from "../core/money.ts";
+import { dateOf, type LocalDate, type LocalTime } from "../core/time.ts";
+
+export const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export function formatDate(date: LocalDate): string {
+  const [year, month, day] = date.split("-");
+  return `${MONTHS[Number(month) - 1]} ${day}, ${year}`;
+}
+
+/** Always as wide, so a column of them lines up. */
+export function formatTime(time: LocalTime): string {
+  const hour = Number(time.slice(11, 13));
+  const hour12 = String(hour % 12 || 12).padStart(2);
+  return `${formatDate(dateOf(time))} ${hour12}:${time.slice(14, 16)} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+export function formatCount(count: number): string {
+  return count.toLocaleString("en-US");
+}
+
+/** With commas, unlike `formatDollars`. */
+export function formatMoney(amount: Cents): string {
+  return formatDollars(amount).replace(/\d+/, (dollars) =>
+    formatCount(Number(dollars)),
+  );
+}
+
+export function formatPercent(part: number, total: number): string {
+  const tenths = total === 0 ? 0 : divideRounded(part * 1000, total);
+  return `${(tenths / 10).toFixed(1)}%`;
+}
+
+export function formatPerRide(fare: Cents, rides: number): string {
+  return rides === 0 ? "n/a" : formatMoney(divideRounded(fare, rides));
+}
+
+/** One amount, or the lowest and highest of several. */
+export function formatFares(fares: readonly Cents[]): string {
+  if (fares.length === 0) {
+    return "";
+  }
+  const lowest = formatMoney(Math.min(...fares));
+  const highest = formatMoney(Math.max(...fares));
+  return lowest === highest ? lowest : `${lowest}–${highest}`;
+}
+
+/** With one decimal. */
+export function formatRatio(part: number, total: number): string {
+  return total === 0
+    ? "n/a"
+    : (divideRounded(part * 10, total) / 10).toFixed(1);
+}

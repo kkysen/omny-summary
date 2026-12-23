@@ -71,6 +71,8 @@ export function summaryJson(summary: Summary, options: SummaryOptions): string {
       expectedWithoutFreeRides: check.expectedWithoutFreeRides,
       differences: check.differences.flatMap(differenceJson),
     },
+    years: options.trends.years,
+    months: options.trends.months,
     futureCardSavings: options.futureCard ? futureCardSavings(summary) : null,
     fareCaps: options.fareCaps.map(fareCapJson),
   };

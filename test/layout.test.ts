@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { bar, Layout } from "../src/cli/layout.ts";
+import { bar, type ChartColumn, Layout } from "../src/cli/layout.ts";
 
 test.each([
   [0, 10, 4, ""],
@@ -73,4 +73,37 @@ test("notes wrap, but only in a terminal", () => {
   expect(new Layout({ width: null, color: false }).note(note)).toEqual([
     "  one two three",
   ]);
+});
+
+const CHART: readonly ChartColumn[] = [
+  { value: 10, coverage: "full", label: "Dec", group: "2024" },
+  { value: null, coverage: "none", label: "Jan", group: "2025" },
+  { value: 0, coverage: "full", label: "Feb", group: "2025" },
+  { value: 5, coverage: "partial", label: "Mar", group: "2025" },
+];
+
+test("a column chart", () => {
+  const layout = new Layout({ width: 80, color: false });
+  expect(layout.columnChart("Rides", "10", CHART)).toEqual([
+    "  Rides",
+    "         10  ███",
+    "             ███",
+    "             ███         ▄▄▄",
+    "             ███         ███",
+    "             ███         ███",
+    "          0  ────    ────┄┄┄┄",
+    "             Dec Jan Feb Mar",
+    // There's no room for 2024.
+    "                 2025",
+  ]);
+});
+
+test("a chart keeps the last columns that fit", () => {
+  const layout = new Layout({ width: 16, color: false });
+  const shown = layout.lastThatFit(CHART);
+  expect(shown).toEqual(CHART.slice(1));
+  for (const line of layout.columnChart("Rides", "5", shown)) {
+    expect(Bun.stringWidth(line)).toBeLessThanOrEqual(17);
+  }
+  expect(new Layout({ width: 5, color: false }).lastThatFit(CHART)).toEqual([]);
 });

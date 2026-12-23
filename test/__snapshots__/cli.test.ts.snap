@@ -31,6 +31,17 @@ Money
   Without the cap          $17.30
   Per subway or bus ride    $2.93
 
+Over time
+  Year   Days  Rides  Capped  Saved  Per ride    Paid
+  2025*     1      1       0  $0.00     $2.90  $11.40
+  2026*     4      2       0  $0.00     $2.95   $5.90
+
+  Month      Days  Rides  Capped  Saved  Per ride    Paid
+  Dec 2025*     1      1       0  $0.00     $2.90  $11.40
+  Jan 2026*     4      2       0  $0.00     $2.95   $5.90
+
+  * Only some of its days have data.
+
 Weekly cap
   Weeks capped       0
   Rides checked      3
@@ -133,6 +144,36 @@ exports[`--json 1`] = `
       "value": "Bus",
     },
   ],
+  "months": [
+    {
+      "busRides": 0,
+      "days": 1,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2025-12",
+      "rideFare": 290,
+      "rides": 1,
+      "subwayRides": 1,
+      "totalFare": 1140,
+      "transfers": 0,
+      "trips": 2,
+      "weeksCapped": 0,
+    },
+    {
+      "busRides": 1,
+      "days": 4,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2026-01",
+      "rideFare": 590,
+      "rides": 2,
+      "subwayRides": 1,
+      "totalFare": 590,
+      "transfers": 0,
+      "trips": 2,
+      "weeksCapped": 0,
+    },
+  ],
   "periods": [
     {
       "end": "2025-12-01 15:10:00",
@@ -168,5 +209,35 @@ exports[`--json 1`] = `
     "saved": 0,
     "weeksCapped": 0,
   },
+  "years": [
+    {
+      "busRides": 0,
+      "days": 1,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2025",
+      "rideFare": 290,
+      "rides": 1,
+      "subwayRides": 1,
+      "totalFare": 1140,
+      "transfers": 0,
+      "trips": 2,
+      "weeksCapped": 0,
+    },
+    {
+      "busRides": 1,
+      "days": 4,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2026",
+      "rideFare": 590,
+      "rides": 2,
+      "subwayRides": 1,
+      "totalFare": 590,
+      "transfers": 0,
+      "trips": 2,
+      "weeksCapped": 0,
+    },
+  ],
 }
 `;

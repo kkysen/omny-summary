@@ -104,6 +104,19 @@ test.each([100, 80, 40])("a terminal with %d columns", async (columns) => {
   }
 });
 
+test("--trends", async () => {
+  const run = (...args: string[]) =>
+    omnyInTerminal(80, { NO_COLOR: "1" }, "summary", ...args);
+  const files = ["new.zip", "old.csv"];
+  const main = await run(...files);
+  expect(main).toContain("  Per ride\n      $2.95  ");
+  expect(main).not.toContain("Bus rides\n");
+  expect(await run(...files, "--trends", "all")).toContain("Bus rides\n");
+  expect(await run(...files, "--trends", "none")).not.toContain("Over time");
+  // It's only one month.
+  expect(await run("new.zip")).not.toContain("  Per ride\n");
+});
+
 test("$NO_COLOR turns colors off, but not bars", async () => {
   const env = { NO_COLOR: "1" };
   const text = await omnyInTerminal(100, env, "summary", "new.zip");
@@ -130,6 +143,7 @@ test.each([
     ["summary", "new.zip", "--from", "2026-01-02", "--to", "2026-01-01"],
     "--from 2026-01-02 is after --to 2026-01-01",
   ],
+  [["summary", "new.zip", "--trends", "some"], 'invalid --trends: "some"'],
   [["summary", "--oops"], "--oops"],
 ])("wrong arguments: %j", async (args, message) => {
   const { stdout, stderr, exitCode } = await omny(...args);

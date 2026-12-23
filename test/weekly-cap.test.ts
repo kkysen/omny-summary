@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { Trip } from "../src/core/export.ts";
 import type { Cents } from "../src/core/money.ts";
-import { checkWeeklyCaps, countWeeksCapped } from "../src/core/weekly-cap.ts";
+import { capReachedDates, checkWeeklyCaps } from "../src/core/weekly-cap.ts";
 import { rides, trip } from "./exports.ts";
 
 function check(
@@ -72,7 +72,7 @@ describe("weeks that match the cap", () => {
     expect(result.differences).toEqual([]);
     expect(result.expected).toBe(result.charged);
     expect(result.rides).toBe(trips.length);
-    expect(countWeeksCapped(trips)).toBe(weeksCapped);
+    expect(capReachedDates(trips)).toHaveLength(weeksCapped);
   });
 
   test("a Monday starts a new week under the old rules", () => {
@@ -96,7 +96,7 @@ describe("weeks that match the cap", () => {
       ...fullFares("2025-03-10", 11, 290),
       ["2025-03-11 08:00", 210],
     ] as const;
-    expect(countWeeksCapped(rides(...CAPPED_WEEK, ...nextWeek))).toBe(2);
+    expect(capReachedDates(rides(...CAPPED_WEEK, ...nextWeek))).toHaveLength(2);
   });
 });
 
@@ -148,7 +148,7 @@ describe("weeks that don't match the cap", () => {
       [0, 100],
       [100, 0],
     ]);
-    expect(countWeeksCapped(trips)).toBe(1);
+    expect(capReachedDates(trips)).toHaveLength(1);
   });
 
   test("free rides that shouldn't have been may not have been taken otherwise", () => {

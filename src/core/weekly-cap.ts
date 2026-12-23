@@ -53,13 +53,13 @@ export function byCard<T extends Trip>(rides: readonly T[]): T[][] {
 }
 
 /**
- * Count the weeks that hit the weekly cap, per card.
+ * When each week that hit the weekly cap reached it, per card.
  * Each is a run of reduced fares, starting with a partial or free one.
  * There can be more than one partial fare in a run,
  * as when the cap rose from $34 to $35 in the middle of a week.
  */
-export function countWeeksCapped(rides: readonly Trip[]): number {
-  let weeks = 0;
+export function capReachedDates(rides: readonly Trip[]): LocalDate[] {
+  const dates: LocalDate[] = [];
   for (const cardRides of byCard(rides)) {
     let runStart: LocalDate | null = null;
     for (const ride of cardRides) {
@@ -68,11 +68,11 @@ export function countWeeksCapped(rides: readonly Trip[]): number {
         runStart = null;
       } else if (runStart === null || daysBetween(runStart, date) >= 7) {
         runStart = date;
-        weeks++;
+        dates.push(date);
       }
     }
   }
-  return weeks;
+  return dates;
 }
 
 /**

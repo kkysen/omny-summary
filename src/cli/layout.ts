@@ -25,12 +25,31 @@ export interface Row {
   readonly bar?: number;
 }
 
+export interface ChartColumn {
+  /** `null` if there's nothing to show, which isn't the same as 0. */
+  readonly value: number | null;
+  /** How much of it there's data for, shown by the line under it. */
+  readonly coverage: "full" | "partial" | "none";
+  /** Under the column, if they're wide enough. */
+  readonly label: string;
+  /** Under the first of the columns next to each other that share it. */
+  readonly group: string;
+}
+
 const INDENT = "  ";
 const GAP = "  ";
 const MIN_BAR_WIDTH = 8;
 const MAX_BAR_WIDTH = 40;
 /** By how many eighths are filled. */
 const PARTIAL_BLOCKS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
+
+const CHART_HEIGHT = 5;
+/** Enough for `$1,234.56` beside a chart. */
+const CHART_LABEL_WIDTH = 9;
+/** Wide enough for a label like `Jan`, and a space after it. */
+const MAX_CHART_COLUMN_WIDTH = 4;
+const PARTIAL_COLUMN_BLOCKS = [" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇"];
+const AXIS = { full: "─", partial: "┄", none: " " } as const;
 
 /** `value / max` of `width` columns, to the nearest eighth of one, but never blank if there's any. */
 export function bar(value: number, max: number, width: number): string {
@@ -50,8 +69,97 @@ function sumWidths(widths: readonly number[]): number {
   return widths.reduce((total, width) => total + width, 0);
 }
 
+/** Each group's name under its first column, unless the next one would cover it. */
+function groupLabels(columns: readonly ChartColumn[], width: number): string {
+  const starts = columns.flatMap(({ group }, i) =>
+    group === columns[i - 1]?.group ? [] : [{ group, at: i * width }],
+  );
+  let text = "";
+  for (const [i, { group, at }] of starts.entries()) {
+    const next = starts[i + 1]?.at ?? Infinity;
+    if (at + group.length < next) {
+      text = text.padEnd(at) + group;
+    }
+  }
+  return text;
+}
+
 export class Layout {
   constructor(private readonly output: Output) {}
+
+  /** If it's a terminal, where bars and charts can be drawn. */
+  get hasBars(): boolean {
+    return this.output.width !== null;
+  }
+
+  /** The columns left for a chart, after its labels. */
+  private get chartWidth(): number {
+    const { width } = this.output;
+    return Math.max(
+      0,
+      (width ?? 0) - INDENT.length - CHART_LABEL_WIDTH - GAP.length,
+    );
+  }
+
+  /** As many of the last `items` as a chart has room for. */
+  lastThatFit<T>(items: readonly T[]): readonly T[] {
+    return this.hasBars
+      ? items.slice(Math.max(0, items.length - this.chartWidth))
+      : items;
+  }
+
+  /**
+   * A column for each value, from 0 to `maxLabel`, the highest one.
+   * There has to be room for them, so use `lastThatFit` first.
+   */
+  columnChart(
+    title: string,
+    maxLabel: string,
+    columns: readonly ChartColumn[],
+  ): string[] {
+    const width = Math.min(
+      MAX_CHART_COLUMN_WIDTH,
+      Math.floor(this.chartWidth / columns.length),
+    );
+    const max = Math.max(...columns.map(({ value }) => value ?? 0));
+    const eighths = columns.map(({ value }) =>
+      value !== null && value > 0
+        ? Math.max(1, Math.round((value / max) * CHART_HEIGHT * 8))
+        : 0,
+    );
+    // Leave a space between columns once there's room for it.
+    const cell = (char: string) =>
+      char.repeat(Math.max(1, width - 1)).padEnd(width);
+    const line = (label: string, text: string) =>
+      (INDENT + pad(label, CHART_LABEL_WIDTH, "right") + GAP + text).trimEnd();
+
+    const rows = Array.from({ length: CHART_HEIGHT }, (_, i) => {
+      const below = (CHART_HEIGHT - 1 - i) * 8;
+      const text = eighths
+        .map((height) =>
+          cell(
+            height - below >= 8
+              ? "█"
+              : (PARTIAL_COLUMN_BLOCKS[Math.max(0, height - below)] ?? ""),
+          ),
+        )
+        .join("");
+      return line(i === 0 ? maxLabel : "", this.style("cyan", text.trimEnd()));
+    });
+    const axis = columns
+      .map(({ coverage }) => AXIS[coverage].repeat(width))
+      .join("");
+    const labels = columns.map(({ label }) => label.padEnd(width)).join("");
+    return [
+      INDENT + title,
+      ...rows,
+      line("0", this.style("dim", axis)),
+      ...(width === MAX_CHART_COLUMN_WIDTH
+        ? [this.style("dim", line("", labels))]
+        : []),
+      this.style("dim", line("", groupLabels(columns, width))),
+    ];
+  }
 
   style(style: Style, text: string): string {
     // `styleText` would decide on its own whether to use color.
