@@ -33,11 +33,19 @@ beforeAll(async () => {
 
 afterAll(() => rm(dir, { recursive: true }));
 
+/** Keep the tests away from the real settings and exports. */
+function homes() {
+  return {
+    XDG_CONFIG_HOME: join(dir, "config"),
+    XDG_DATA_HOME: join(dir, "data"),
+  };
+}
+
 /** Run in another time zone, which must not change anything. */
 async function omny(...args: string[]) {
   const child = Bun.spawn([process.execPath, MAIN, ...args], {
     cwd: dir,
-    env: { ...Bun.env, TZ: "Asia/Tokyo" },
+    env: { ...Bun.env, ...homes(), TZ: "Asia/Tokyo" },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -80,7 +88,13 @@ async function omnyInTerminal(
   const ended = Promise.withResolvers<void>();
   const child = Bun.spawn([process.execPath, MAIN, ...args], {
     cwd: dir,
-    env: { ...Bun.env, TERM: "xterm-256color", NO_COLOR: "", ...env },
+    env: {
+      ...Bun.env,
+      ...homes(),
+      TERM: "xterm-256color",
+      NO_COLOR: "",
+      ...env,
+    },
     terminal: {
       cols: columns,
       rows: 50,
@@ -134,7 +148,10 @@ test("every bad file is listed", async () => {
 test.each([
   [[], "missing a command"],
   [["wrapped"], "unknown command: wrapped"],
-  [["summary"], "missing files to summarize"],
+  [["import"], "missing files to import"],
+  [["folder", "a", "b"], "omny folder takes only one folder"],
+  [["summary", "new.zip", "--folder", "x"], "--folder can't be used with"],
+  [["import", "new.zip", "--json"], "--json"],
   [["summary", "new.zip", "--fare-cap", "$5"], 'invalid --fare-cap: "$5"'],
   [["summary", "new.zip", "--fare-cap", "$5/0 days"], "invalid --fare-cap"],
   [["summary", "new.zip", "--from", "2026-02-30"], 'invalid --from: "2026-02'],
@@ -163,6 +180,6 @@ test("no trips between --from and --to", async () => {
 
 test("--help", async () => {
   const { stdout, exitCode } = await omny("--help");
-  expect(stdout).toStartWith("Usage: omny summary");
+  expect(stdout).toStartWith("Usage: omny <command>");
   expect(exitCode).toBe(0);
 });

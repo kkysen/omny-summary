@@ -16,7 +16,7 @@ export class ReferenceConflictError extends Error {
 }
 
 /** The first and last trips' times, or `null` without any trips. */
-function tripPeriod(trips: Iterable<Trip>): Period | null {
+export function tripPeriod(trips: Iterable<Trip>): Period | null {
   let period: Period | null = null;
   for (const { time } of trips) {
     period = period
