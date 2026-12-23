@@ -19,7 +19,7 @@ This has only what's left: remove a stage once it's done.
 | 5     | [Website](#5-website)                                                   | Dropping in files on GitHub Pages shows the summary                  |
 | 6     | [Download help on the website](#6-download-help-on-the-website)         | The site gives the links needed, and tracks which files have arrived |
 | 7     | [Fare and cap controls](#7-fare-and-cap-controls)                       | Changing a fare or cap updates the results right away                |
-| 8     | [More in the summary](#8-more-in-the-summary)                           | Cap progress, trends, and cards are in both                          |
+| 8     | [More in the summary](#8-more-in-the-summary)                           | Cap progress and cards are in both                                   |
 | 9     | [OMNY Wrapped](#9-omny-wrapped)                                         | Both can show a year, defaulting to this year so far                 |
 
 ## What we know about OMNY
@@ -123,6 +123,10 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   A bad one shows its error next to it, and doesn't stop the rest.
 - **Files never leave the browser**, and the page says so.
   No analytics, and no requests to other sites with anything from the files.
+- Draw the graphs as SVG, from the same numbers as the CLI's, including rides, spending, and fare per ride by month and year.
+  - Hovering over a column shows its exact numbers, and so does tapping it or moving to it with the keyboard.
+  - Label the axes with round numbers, so values are easy to estimate without hovering.
+  - Mark partial months, and leave ones without data blank, as in the CLI.
 - Optionally remember the files in this browser, off by default, with a button to delete them.
 - A button to try it with made-up data, the same as the tests use.
 - It works on phones, with a keyboard, and in light and dark mode.
@@ -167,7 +171,6 @@ In both the CLI and the website:
 
 - **This week's cap:** spent so far, rides left until they're free, and when the week ends,
   as of the newest export.
-- **Trends:** the CLI has these by month and year, so graph them on the website too.
 - **When you ride:** an hour by weekday heatmap.
 - **By card:** rides and spending on each, and what splitting rides between cards cost in missed caps.
 - **Odd charges:** the weekly cap check's list, with a button to copy it for a message to OMNY.
