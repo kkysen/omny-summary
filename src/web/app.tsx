@@ -31,6 +31,7 @@ import { forget, remember, remembered } from "./storage.ts";
 import { formatAddress, type Page } from "./address.ts";
 import { SummaryView } from "./summary-view.tsx";
 import { Table } from "./table.tsx";
+import { Update } from "./update.tsx";
 import { WrappedView } from "./wrapped-view.tsx";
 
 interface Files {
@@ -517,6 +518,7 @@ export function App() {
           .
         </p>
       </footer>
+      <Update losesFiles={!isExample && !isRemembering && files.length > 0} />
     </main>
   );
 }

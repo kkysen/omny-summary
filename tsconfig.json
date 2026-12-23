@@ -24,6 +24,7 @@
   "include": ["src", "test", "scripts"],
   // These use the page, so they have their own.
   "exclude": [
+    "src/sw/sw.ts",
     "src/web/*.tsx",
     "src/web/dropped.ts",
     "src/web/storage.ts",

@@ -836,7 +836,21 @@ nav a[aria-current] {
   margin-bottom: 16px;
 }
 
-/* The version */
+/* The version, and a new one */
+
+.update {
+  position: fixed;
+  left: env(safe-area-inset-left);
+  bottom: env(safe-area-inset-bottom);
+  z-index: 2;
+  /* Room for the version. */
+  max-width: calc(100% - 7rem);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-top-right-radius: 8px;
+  background: var(--surface);
+  font-size: 0.875rem;
+}
 
 .version {
   position: fixed;

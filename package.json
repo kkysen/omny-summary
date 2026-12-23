@@ -8,7 +8,7 @@
     "omny": "src/cli/main.ts"
   },
   "scripts": {
-    "check": "bun check --no-script && bun check --no-script -p src/core && bun check --no-script -p src/web",
+    "check": "bun check --no-script && bun check --no-script -p src/core && bun check --no-script -p src/web && bun check --no-script -p src/sw",
     "omny": "bun src/cli/main.ts",
     "build": "bun scripts/build.ts"
   },

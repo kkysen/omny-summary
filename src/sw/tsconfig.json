@@ -1,0 +1,9 @@
+{
+  // A service worker has no page.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "WebWorker"],
+    "types": []
+  },
+  "include": ["."]
+}

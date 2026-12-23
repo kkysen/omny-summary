@@ -542,12 +542,53 @@ test("the version shows its commit", async () => {
   ).toBe(await git("log", "-1", "--format=%cI"));
 });
 
+test("a page left open finds a new version, and reloads to it", async () => {
+  await load();
+  await view.evaluate("navigator.serviceWorker.ready.then(() => true)");
+  await load();
+  expect(await pageText()).not.toContain("New version available.");
+  const cacheNames = () => view.evaluate<string[]>("caches.keys()");
+  const before = await cacheNames();
+  expect(before).toHaveLength(1);
+
+  // Deploy another version.
+  const page = Bun.file(join(dir, "index.html"));
+  const worker = Bun.file(join(dir, "sw.js"));
+  const [oldPage, oldWorker] = [await page.text(), await worker.text()];
+  const newPage = oldPage.replace(/<title>.*<\/title>/, "<title>New</title>");
+  const integrity = (text: string) =>
+    `sha384-${new Bun.CryptoHasher("sha384").update(text).digest("base64")}`;
+  const [oldName = ""] = before;
+  const oldId = oldName.replace("omny-summary-", "");
+  expect(oldWorker).toContain(integrity(oldPage));
+  expect(oldWorker).toContain(oldId);
+  await page.write(newPage);
+  await worker.write(
+    oldWorker
+      .replace(integrity(oldPage), integrity(newPage))
+      .replace(oldId, "new"),
+  );
+
+  await drop({ "a.zip": ZIP });
+  await waitForText("Added 1 file.");
+  await view.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+  await waitForText("New version available. You'd have to add your files");
+  expect(await view.evaluate<string>("document.title")).toBe("OMNY Summary");
+  await clickButton("Reload");
+  await waitFor("document.title === 'New'");
+  await waitFor("document.querySelector('h1') !== null");
+  expect(await pageText()).not.toContain("New version available.");
+  expect(await cacheNames()).toEqual(["omny-summary-new"]);
+});
+
 test("the page can't send anything, and only asked for its own files", async () => {
   const blocked = await view.evaluate<boolean>(
     "fetch(location.href).then(() => false, () => true)",
   );
   expect(blocked).toBe(true);
   for (const path of requests) {
-    expect(path).toMatch(/^\/omny-summary\/((index|icon)-\w+\.(js|css|svg))?$/);
+    expect(path).toMatch(
+      /^\/omny-summary\/(sw\.js|(index|icon)-\w+\.(js|css|svg))?$/,
+    );
   }
 });
