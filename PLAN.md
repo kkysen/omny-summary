@@ -85,10 +85,6 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 
 ## 2. Prettier CLI
 
-- Group the output into sections: overview, rides, money, weekly cap, and fare cap comparisons.
-- Use color, aligned tables, and bars.
-- Fit the terminal's width, and look right in light and dark ones.
-- Without a terminal, or with `$NO_COLOR` set, print plain text.
 - `--json` prints the data for other programs.
 
 ## 3. Organize the exports

@@ -62,6 +62,47 @@ test("the whole summary", async () => {
   expect(result.stdout).toMatchSnapshot();
 });
 
+/** Run in a terminal, and return what it showed. */
+async function omnyInTerminal(
+  columns: number,
+  env: Record<string, string>,
+  ...args: string[]
+) {
+  const chunks: Uint8Array[] = [];
+  const ended = Promise.withResolvers<void>();
+  const child = Bun.spawn([process.execPath, MAIN, ...args], {
+    cwd: dir,
+    env: { ...Bun.env, TERM: "xterm-256color", NO_COLOR: "", ...env },
+    terminal: {
+      cols: columns,
+      rows: 50,
+      data: (_, chunk) => {
+        chunks.push(chunk.slice());
+      },
+      exit: () => ended.resolve(),
+    },
+  });
+  expect(await child.exited).toBe(0);
+  child.terminal?.close();
+  await ended.promise;
+  return Buffer.concat(chunks).toString().replaceAll("\r\n", "\n");
+}
+
+test.each([100, 80, 40])("a terminal with %d columns", async (columns) => {
+  const text = await omnyInTerminal(columns, {}, "summary", "new.zip");
+  expect(text).toContain("\x1b[1mOverview\x1b[22m\n");
+  for (const line of text.split("\n")) {
+    expect(Bun.stringWidth(line)).toBeLessThanOrEqual(columns);
+  }
+});
+
+test("$NO_COLOR turns colors off, but not bars", async () => {
+  const env = { NO_COLOR: "1" };
+  const text = await omnyInTerminal(100, env, "summary", "new.zip");
+  expect(text).not.toContain("\x1b");
+  expect(text).toContain("█");
+});
+
 test("every bad file is listed", async () => {
   const result = await omny("summary", "page.zip", "new.zip", "missing.zip");
   expect(result).toMatchObject({ stdout: "", exitCode: 1 });

@@ -7,7 +7,8 @@ import { type FareCap, simulateFareCap } from "../core/fare-cap.ts";
 import { UnknownFareError } from "../core/fares.ts";
 import { NoTripsError, summarize } from "../core/summary.ts";
 import { type LocalDate, parseLocalDate } from "../core/time.ts";
-import { fareCapText, futureCardText, summaryText } from "./text.ts";
+import type { Output } from "./layout.ts";
+import { summaryText } from "./text.ts";
 
 const USAGE = `\
 Usage: omny summary [options] <files...>
@@ -26,6 +27,8 @@ Options:
   --future-card              Also show what 5% back, plus $5 back for each
                              capped week, would have saved.
   -h, --help                 Show this help.
+
+Colors and bars are only used in a terminal. Set $NO_COLOR to turn colors off there too.
 `;
 
 const COMPARED_CAPS: readonly FareCap[] = [
@@ -148,19 +151,21 @@ async function main(args: string[]): Promise<string> {
   }
 
   const summary = summarize(await readFiles(paths), range);
-  const capLines = (caps: readonly FareCap[]) =>
-    caps
-      .map(
-        (cap) =>
-          `${fareCapText(summary, simulateFareCap(summary.allRides, cap, range))}\n`,
-      )
-      .join("");
-  return [
-    summaryText(summary),
-    ...(values["future-card"] ? [futureCardText(summary)] : []),
-    capLines(COMPARED_CAPS),
-    ...(otherCaps.length > 0 ? [capLines(otherCaps)] : []),
-  ].join("\n");
+  const fareCaps = [...COMPARED_CAPS, ...otherCaps].map((cap) =>
+    simulateFareCap(summary.allRides, cap, range),
+  );
+  const options = { futureCard: values["future-card"], fareCaps };
+  return summaryText(summary, options, detectOutput());
+}
+
+function detectOutput(): Output {
+  const { isTTY, columns } = process.stdout;
+  const { NO_COLOR, TERM } = Bun.env;
+  return {
+    // A terminal that doesn't say how wide it is has 0 columns.
+    width: isTTY ? columns || 80 : null,
+    color: isTTY && !NO_COLOR && TERM !== "dumb",
+  };
 }
 
 try {
