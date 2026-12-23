@@ -158,7 +158,8 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
     print(f" last: {last_trip_time.strftime(time_format)}")
     print()
 
-    is_nyct = df["Mode"].isin(["Subway", "Bus"])
+    # "UNKNOWN" trips are charged the base fare and count toward the weekly cap.
+    is_nyct = df["Mode"].isin(["Subway", "Bus", "UNKNOWN"])
     mode = df["Mode"].value_counts().rename(index={"Light Rail": "JFK AirTrain"})
     mode["NYCT"] = is_nyct.sum()
     print(mode.to_string())
