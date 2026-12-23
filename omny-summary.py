@@ -22,20 +22,24 @@ import typer
 from typer import Argument, Option
 
 
-# The base fare from each date on, newest first.
+# The base fare and weekly cap from each date on, newest first.
 FARES = [
-    (date(2026, 1, 4), Decimal("3.00")),
-    (date(2023, 8, 20), Decimal("2.90")),
+    (date(2026, 1, 4), Decimal("3.00"), Decimal(35)),
+    (date(2023, 8, 20), Decimal("2.90"), Decimal(34)),
 ]
 
 WEEKLY_CAP_TRIP = "Free Trip – Weekly Fare Cap"
 
 
-def fare_on(day: date) -> Decimal:
-    for start, fare in FARES:
+def fare_and_weekly_cap_on(day: date) -> tuple[Decimal, Decimal]:
+    for start, fare, weekly_cap in FARES:
         if day >= start:
-            return fare
+            return fare, weekly_cap
     raise ValueError(f"no known fare for {day}, before {FARES[-1][0]}")
+
+
+def fare_on(day: date) -> Decimal:
+    return fare_and_weekly_cap_on(day)[0]
 
 
 def round_to_cent(amount: Decimal) -> Decimal:
@@ -204,6 +208,161 @@ def count_weeks_capped(rides: DataFrame) -> int:
     return weeks
 
 
+@dataclass
+class Ride:
+    time: Timestamp
+    fare: Decimal
+
+
+@dataclass
+class UncountedRides:
+    """Rides that OMNY left out of the capped week that started after them."""
+
+    rides: list[Ride]
+    week_start: date
+
+    def time(self) -> Timestamp:
+        return self.rides[0].time
+
+
+@dataclass
+class DifferentFare:
+    """A ride charged differently from its week's cap."""
+
+    ride: Ride
+    expected_fare: Decimal
+    week_start: date
+
+    def time(self) -> Timestamp:
+        return self.ride.time
+
+
+@dataclass
+class WeeklyCapCheck:
+    charged: Decimal
+    expected: Decimal
+    differences: list[UncountedRides | DifferentFare]
+    rides: int
+    unchecked_rides: int
+
+
+def weekly_cap_fares(rides: list[Ride]) -> list[Decimal]:
+    """
+    The fares that OMNY's weekly cap should give one card's `rides`.
+    A week is 7 days, starting on the first ride after the last week.
+    """
+    fares: list[Decimal] = []
+    first: date | None = None
+    spent = Decimal(0)
+    for ride in rides:
+        day = ride.time.date()
+        if first is None or (day - first).days >= 7:
+            first = day
+            spent = Decimal(0)
+        full_fare, cap = fare_and_weekly_cap_on(day)
+        fare = min(full_fare, cap - spent)
+        spent += fare
+        fares.append(fare)
+    return fares
+
+
+def week_from(rides: list[Ride], start: int) -> list[Ride]:
+    """The rides in the week that starts with `rides[start]`."""
+    first = rides[start].time.date()
+    return [ride for ride in rides[start:] if (ride.time.date() - first).days < 7]
+
+
+def matches_weekly_cap(week: list[Ride]) -> bool:
+    return [ride.fare for ride in week] == weekly_cap_fares(week)
+
+
+def check_weekly_caps(
+    rides: DataFrame, periods: list[tuple[Timestamp, Timestamp]]
+) -> WeeklyCapCheck:
+    """Compare the fares charged to what the weekly cap should have given, per card."""
+    check = WeeklyCapCheck(Decimal(0), Decimal(0), [], 0, 0)
+    for _, card_rides in rides.groupby("Transit Account #"):
+        for period_start, period_end in periods:
+            in_period = card_rides["Trip Time"].between(period_start, period_end)
+            card = [
+                Ride(time, fare)
+                for time, fare in zip(
+                    card_rides["Trip Time"][in_period], card_rides["Fare"][in_period]
+                )
+            ]
+
+            # The first week may have started before the data does,
+            # so start from the first week that matches.
+            start = 0
+            while (
+                start < len(card)
+                and (card[start].time.date() - period_start.date()).days < 7
+                and not matches_weekly_cap(week_from(card, start))
+            ):
+                start += 1
+            check.unchecked_rides += start
+            card = card[start:]
+            check.rides += len(card)
+            check.charged += sum((ride.fare for ride in card), Decimal(0))
+            check.expected += sum(weekly_cap_fares(card), Decimal(0))
+
+            start = 0
+            while start < len(card):
+                week = week_from(card, start)
+                if matches_weekly_cap(week):
+                    start += len(week)
+                    continue
+                # See if the charges fit a capped week that started on a later ride.
+                for skipped in range(1, len(week)):
+                    later_week = week_from(card, start + skipped)
+                    is_capped = later_week[-1].fare < fare_on(
+                        later_week[-1].time.date()
+                    )
+                    if is_capped and matches_weekly_cap(later_week):
+                        check.differences.append(
+                            UncountedRides(week[:skipped], later_week[0].time.date())
+                        )
+                        start += skipped
+                        break
+                else:
+                    check.differences += [
+                        DifferentFare(ride, expected_fare, week[0].time.date())
+                        for ride, expected_fare in zip(week, weekly_cap_fares(week))
+                        if ride.fare != expected_fare
+                    ]
+                    start += len(week)
+    check.differences.sort(key=lambda difference: difference.time())
+    return check
+
+
+def print_weekly_cap_check(check: WeeklyCapCheck):
+    time_format = "%m/%d/%Y %I:%M %p"
+    date_format = "%m/%d/%Y"
+    difference = check.charged - check.expected
+    direction = "more" if difference >= 0 else "less"
+    print(
+        f"Weekly Cap Check: charged ${check.charged}, expected ${check.expected} (${abs(difference)} {direction} than expected) for {check.rides} rides"
+    )
+    if check.unchecked_rides:
+        print(
+            f"  not checked: {check.unchecked_rides} rides whose week may have started before the data"
+        )
+    for diff in check.differences:
+        match diff:
+            case UncountedRides():
+                week_start = diff.week_start.strftime(date_format)
+                for ride in diff.rides:
+                    print(
+                        f"  {ride.time.strftime(time_format)}: charged ${ride.fare}, but not counted toward a cap (the capped week started {week_start})"
+                    )
+            case DifferentFare():
+                week_start = diff.week_start.strftime(date_format)
+                print(
+                    f"  {diff.ride.time.strftime(time_format)}: charged ${diff.ride.fare}, expected ${diff.expected_fare} (week of {week_start})"
+                )
+    print()
+
+
 def omny_summary(
     dfs: list[DataFrame], future_card: bool, other_fare_caps: list[FareCap]
 ):
@@ -260,6 +419,8 @@ def omny_summary(
     print(f" Uncapped Fare: ${uncapped_fare}")
     print(f" Fare per Ride: ${round_to_cent(fare_per_ride)}")
     print()
+
+    print_weekly_cap_check(check_weekly_caps(rides, periods))
 
     if future_card:
         future_fare_saved = (
