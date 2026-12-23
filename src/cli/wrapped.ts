@@ -19,6 +19,7 @@ import {
   wrappedFacts,
   wrappedTitle,
 } from "../display/wrapped-text.ts";
+import { CARD_OPTIONS, chooseCards, excludedText } from "./cards.ts";
 import { type Command, parseArguments } from "./command.ts";
 import { UsageError } from "./errors.ts";
 import { readFiles } from "./files.ts";
@@ -61,7 +62,12 @@ function calendarRows(calendar: readonly CalendarDay[]) {
   };
 }
 
-function wrappedText(wrapped: Wrapped, output: Output): string {
+function wrappedText(
+  wrapped: Wrapped,
+  excluded: readonly string[],
+  output: Output,
+): string {
+  const without = excludedText(excluded);
   const layout = new Layout(output);
   const { summary, style, styleShares } = wrapped;
   const missing = missingText(wrapped);
@@ -82,6 +88,7 @@ function wrappedText(wrapped: Wrapped, output: Output): string {
       wrappedTitle(wrapped),
       layout.note(`You're ${styleWithArticle(wrapped)}. ${styleText(wrapped)}`),
       missing === null ? [] : layout.note(missing),
+      without === null ? [] : layout.note(without),
     ),
     first,
     // Every day of a year is too much without the shading.
@@ -132,12 +139,16 @@ function wrappedText(wrapped: Wrapped, output: Output): string {
 export const wrappedCommand: Command = async (args, output) => {
   const { values, positionals } = parseArguments(args, {
     ...FOLDER_OPTION,
+    ...CARD_OPTIONS,
     year: { type: "string" },
   });
   const year = values.year === undefined ? null : parseYear(values.year);
   const files = await readFiles(await findFiles(positionals, values.folder));
-  const exports = files.flatMap((file) => file.exports);
+  const { exports, excluded } = await chooseCards(
+    files.flatMap((file) => file.exports),
+    values,
+  );
   const now = newYorkTime(Date.now());
   const wrapped = wrap(exports, year ?? defaultYear(exports, now), now);
-  return { text: wrappedText(wrapped, output) };
+  return { text: wrappedText(wrapped, excluded, output) };
 };

@@ -21,14 +21,8 @@ import {
 import { type Command, parseArguments, type Result } from "./command.ts";
 import { InputError, messageOf, UsageError } from "./errors.ts";
 import { readFiles } from "./files.ts";
-import {
-  exportName,
-  findFolder,
-  FOLDER_OPTION,
-  listFolder,
-  makeFolder,
-  writeWhole,
-} from "./folder.ts";
+import { exportName, findFolder, FOLDER_OPTION, listFolder } from "./folder.ts";
+import { makeFolder, writeWhole } from "./settings.ts";
 import { formatCount } from "../display/format.ts";
 import { Layout, type Output } from "./layout.ts";
 import { OmnySite, signInUrl, type Site } from "./omny-site.ts";

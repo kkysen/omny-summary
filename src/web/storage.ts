@@ -1,9 +1,16 @@
 import type { RawFile } from "./files.ts";
 
-/** Everything is under one key, so it's always saved or deleted as a whole. */
+/** These are always saved or deleted together. */
 const DATABASE = "omny-summary";
 const STORE = "remembered";
-const KEY = "files";
+const FILES_KEY = "files";
+const EXCLUDED_CARDS_KEY = "excluded cards";
+
+export interface Remembered {
+  readonly files: readonly RawFile[];
+  /** The whole numbers of the cards that are left out. */
+  readonly excludedCards: readonly string[];
+}
 
 function finished<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -40,27 +47,36 @@ async function change(
   }
 }
 
-/** The files remembered in this browser, or `null` if that isn't turned on. */
-export async function rememberedFiles(): Promise<readonly RawFile[] | null> {
+/** What's remembered in this browser, or `null` if that isn't turned on. */
+export async function remembered(): Promise<Remembered | null> {
   const database = await open();
   try {
     const store = database.transaction(STORE).objectStore(STORE);
-    // Only `rememberFiles` writes this.
+    // Only `remember` writes these.
     const files = await finished(
-      store.get(KEY) as IDBRequest<readonly RawFile[] | undefined>,
+      store.get(FILES_KEY) as IDBRequest<readonly RawFile[] | undefined>,
     );
-    return files ?? null;
+    const excludedCards = await finished(
+      store.get(EXCLUDED_CARDS_KEY) as IDBRequest<
+        readonly string[] | undefined
+      >,
+    );
+    // Only files were remembered at first.
+    return files ? { files, excludedCards: excludedCards ?? [] } : null;
   } finally {
     database.close();
   }
 }
 
-/** Remember only these files, replacing any others. */
-export function rememberFiles(files: readonly RawFile[]): Promise<void> {
+/** Remember only these, replacing any others. */
+export function remember({ files, excludedCards }: Remembered): Promise<void> {
   const raw = files.map(({ name, bytes }): RawFile => ({ name, bytes }));
-  return change((store) => store.put(raw, KEY));
+  return change((store) => {
+    store.put(raw, FILES_KEY);
+    store.put(excludedCards, EXCLUDED_CARDS_KEY);
+  });
 }
 
-export function forgetFiles(): Promise<void> {
-  return change((store) => store.delete(KEY));
+export function forget(): Promise<void> {
+  return change((store) => store.clear());
 }

@@ -19,6 +19,7 @@ import {
   fareCapText,
   parseFareCap,
 } from "../display/fare-cap-text.ts";
+import { CARD_OPTIONS, chooseCards } from "./cards.ts";
 import { type Command, parseArguments } from "./command.ts";
 import { UsageError } from "./errors.ts";
 import { readFiles } from "./files.ts";
@@ -80,6 +81,7 @@ function parseTrendChoice(text: string): TrendChoice {
 export const summaryCommand: Command = async (args, output) => {
   const { values, positionals } = parseArguments(args, {
     ...FOLDER_OPTION,
+    ...CARD_OPTIONS,
     from: { type: "string" },
     to: { type: "string" },
     trends: { type: "string", default: "main" },
@@ -102,10 +104,11 @@ export const summaryCommand: Command = async (args, output) => {
 
   const paths = await findFiles(positionals, values.folder);
   const files = await readFiles(paths);
-  const summary = summarize(
+  const { exports, excluded } = await chooseCards(
     files.flatMap((file) => file.exports),
-    range,
+    values,
   );
+  const summary = summarize(exports, range);
   const changedRides = changeRides(summary.allRides, rideChange);
   // The presets have some of the ones that are always there.
   const caps = new Map(
@@ -125,6 +128,7 @@ export const summaryCommand: Command = async (args, output) => {
       months: trends(summary, "month"),
     },
     shownTrends,
+    excluded,
   };
   return {
     text: values.json

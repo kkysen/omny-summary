@@ -94,7 +94,8 @@ export function coveredPeriods(exports: readonly Export[]): Period[] {
     .flatMap(({ trips, requested }) => {
       const actual = tripPeriod(trips);
       if (!actual) {
-        return [];
+        // It still shows that there were no trips then.
+        return requested ? [requested] : [];
       }
       if (!requested) {
         return [actual];
@@ -108,7 +109,8 @@ export function coveredPeriods(exports: readonly Export[]): Period[] {
     .map(({ start, end }) => ({
       start: later(start, all.start),
       end: earlier(end, all.end),
-    }));
+    }))
+    .filter(({ start, end }) => start <= end);
 
   return mergePeriods(periods);
 }

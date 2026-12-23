@@ -28,6 +28,14 @@ beforeAll(async () => {
       { time: "2025-12-01T19:00:00+00:00", fare: 290 },
     ]),
   );
+  await Bun.write(
+    join(dir, "family.csv"),
+    csv([
+      { time: "2025-03-10 09:00:00", fare: 290, card: "MINE-21" },
+      { time: "2025-03-03 09:00:00", fare: 290, card: "MINE-21" },
+      { time: "2025-03-02 09:00:00", fare: 290, card: "THEIRS-31" },
+    ]),
+  );
   await Bun.write(join(dir, "page.zip"), "<html></html>");
 });
 
@@ -166,6 +174,41 @@ test("$NO_COLOR turns colors off, but not bars", async () => {
   expect(text).toContain("█");
 });
 
+test("cards are left out once, or from now on", async () => {
+  const rides = async (...args: string[]) => {
+    const { stdout } = await omny("summary", "family.csv", ...args);
+    expect(stdout).not.toContain("THEIRS");
+    return /Without transfers +(\d+)/.exec(stdout)?.[1];
+  };
+  expect(await rides()).toBe("3");
+  expect(await rides("--exclude-card", "31")).toBe("2");
+  expect(await rides()).toBe("3");
+
+  // The folder is in the same settings.
+  await omny("folder", "exports");
+  const { stdout } = await omny("cards", "family.csv", "--exclude", "S-31");
+  expect(stdout).toMatch(/S-31 +1 +left out\n/);
+  expect(await rides()).toBe("2");
+  expect((await omny("summary", "family.csv")).stdout).toContain(
+    "This leaves out the card ending in S-31.",
+  );
+  expect((await omny("wrapped", "family.csv")).stdout).toContain(
+    "This leaves out the card ending in S-31.",
+  );
+  expect(await rides("--all-cards")).toBe("3");
+  expect((await omny("folder")).stdout).toBe(`${join(dir, "exports")}\n`);
+  await omny("folder", "exports");
+  expect(await omny("summary", "family.csv", "--exclude-card", "21")).toEqual({
+    stdout: "",
+    stderr:
+      "every card is left out, so use --all-cards, or `omny cards --include`\n",
+    exitCode: 1,
+  });
+
+  await omny("cards", "family.csv", "--include", "31");
+  expect(await rides()).toBe("3");
+});
+
 test("every bad file is listed", async () => {
   const result = await omny("summary", "page.zip", "new.zip", "missing.zip");
   expect(result).toMatchObject({ stdout: "", exitCode: 1 });
@@ -193,6 +236,9 @@ test.each([
     "--from 2026-01-02 is after --to 2026-01-01",
   ],
   [["summary", "new.zip", "--trends", "some"], 'invalid --trends: "some"'],
+  [["summary", "new.zip", "--exclude-card", "9"], "no card's number ends in"],
+  [["summary", "family.csv", "--exclude-card", "1"], "2 cards end in that"],
+  [["cards", "new.zip", "--exclude", ""], 'invalid --exclude: ""'],
   [["summary", "--oops"], "--oops"],
 ])("wrong arguments: %j", async (args, message) => {
   const { stdout, stderr, exitCode } = await omny(...args);

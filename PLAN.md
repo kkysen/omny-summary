@@ -81,6 +81,10 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - Wrapped only counts days that the exports cover, since the first trip,
   and says what's missing instead of showing low numbers.
   Its image to share has no money, exact dates, or times unless they're turned on.
+- Cards can be left out, such as ones that family members use.
+  The exports still cover the same dates without them.
+  `omny cards` saves the choice in the settings, and the website remembers it only along with the files.
+  It's never in the website's address, since it's from the files.
 - Card numbers are never shown whole, and `--json` leaves them out, so the results are safer to share.
 - A cap or pass has one text form, such as `$35/7 days at $3.00`,
   which `--fare-cap`, the tables, and the website's address all use.

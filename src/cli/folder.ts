@@ -1,52 +1,20 @@
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { extname, isAbsolute, join, resolve } from "node:path";
+import { readdir, stat } from "node:fs/promises";
+import { extname, join, resolve } from "node:path";
 
 import { tripPeriod } from "../core/combine.ts";
 import { dateOf } from "../core/time.ts";
 import { type Command, parseArguments } from "./command.ts";
 import { InputError, messageOf, UsageError } from "./errors.ts";
 import type { ExportFile } from "./files.ts";
+import {
+  baseFolder,
+  isMissing,
+  makeFolder,
+  readSettings,
+  saveSettings,
+} from "./settings.ts";
 
 export const FOLDER_OPTION = { folder: { type: "string" } } as const;
-
-/** `$XDG_*_HOME`, which has to be absolute, or its default. */
-export function baseFolder(variable: string, fallback: string): string {
-  const path = Bun.env[variable];
-  return path && isAbsolute(path) ? path : join(homedir(), fallback);
-}
-
-function settingsPath(): string {
-  return join(baseFolder("XDG_CONFIG_HOME", ".config"), "omny/settings.json");
-}
-
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
-
-async function savedFolder(): Promise<string | null> {
-  const path = settingsPath();
-  let settings: unknown;
-  try {
-    settings = await Bun.file(path).json();
-  } catch (error) {
-    if (isMissing(error)) {
-      return null;
-    }
-    throw new InputError(`${path}: can't be read: ${messageOf(error)}`, {
-      cause: error,
-    });
-  }
-  if (
-    typeof settings === "object" &&
-    settings !== null &&
-    "folder" in settings &&
-    typeof settings.folder === "string"
-  ) {
-    return settings.folder;
-  }
-  throw new InputError(`${path}: has no "folder"`);
-}
 
 /** Where the exports are kept: `option` if given, then the saved one, then the default. */
 export async function findFolder(option: string | undefined): Promise<string> {
@@ -54,7 +22,7 @@ export async function findFolder(option: string | undefined): Promise<string> {
     return resolve(option);
   }
   return (
-    (await savedFolder()) ??
+    (await readSettings()).folder ??
     join(baseFolder("XDG_DATA_HOME", ".local/share"), "omny")
   );
 }
@@ -101,33 +69,6 @@ export function exportName(
   }
 }
 
-/** Write under a temporary name first, so a partial file never looks finished. */
-export async function writeWhole(
-  path: string,
-  contents: string | Uint8Array<ArrayBuffer>,
-): Promise<void> {
-  const temporary = `${path}.${process.pid}.tmp`;
-  try {
-    await Bun.write(temporary, contents);
-    await rename(temporary, path);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw new InputError(`${path}: can't be written: ${messageOf(error)}`, {
-      cause: error,
-    });
-  }
-}
-
-export async function makeFolder(folder: string): Promise<void> {
-  try {
-    await mkdir(folder, { recursive: true });
-  } catch (error) {
-    throw new InputError(`${folder}: can't be made: ${messageOf(error)}`, {
-      cause: error,
-    });
-  }
-}
-
 /** Show or change where the exports are kept. It never moves them. */
 export const folderCommand: Command = async (args) => {
   const { positionals } = parseArguments(args, {});
@@ -150,8 +91,7 @@ export const folderCommand: Command = async (args) => {
     }
     await makeFolder(folder);
   }
-  await makeFolder(join(settingsPath(), ".."));
-  await writeWhole(settingsPath(), `${JSON.stringify({ folder }, null, 2)}\n`);
+  await saveSettings({ ...(await readSettings()), folder });
   return { text: `Your exports are now kept in ${folder}\n` };
 };
 

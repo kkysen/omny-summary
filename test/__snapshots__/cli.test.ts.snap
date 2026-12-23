@@ -117,6 +117,7 @@ exports[`--json 1`] = `
       "weeksCapped": 0,
     },
   ],
+  "cardsLeftOut": 0,
   "currentWeeks": [],
   "days": 4,
   "fareCaps": [

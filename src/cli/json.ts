@@ -85,6 +85,7 @@ export function summaryJson(summary: Summary, options: SummaryOptions): string {
       ...week,
     })),
     cards: cards.map(({ card: _, ...rest }, i) => ({ card: i + 1, ...rest })),
+    cardsLeftOut: options.excluded.length,
     splitCardCost: splitCost,
     ridesByWeekdayAndHour: countByHour(summary.rides),
     years: options.trends.years,

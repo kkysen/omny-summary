@@ -6,9 +6,11 @@ import {
   useState,
 } from "preact/hooks";
 
+import { allCards, withoutCards } from "../core/cards.ts";
 import { summarize } from "../core/summary.ts";
+import type { Export } from "../core/export.ts";
 import { dateOf } from "../core/time.ts";
-import { formatCount, formatDate } from "../display/format.ts";
+import { cardName, formatCount, formatDate } from "../display/format.ts";
 import { useAddress } from "./address-bar.ts";
 import {
   type DroppedFile,
@@ -25,7 +27,7 @@ import {
   type LoadedFile,
   loadFile,
 } from "./files.ts";
-import { forgetFiles, rememberedFiles, rememberFiles } from "./storage.ts";
+import { forget, remember, remembered } from "./storage.ts";
 import { formatAddress, type Page } from "./address.ts";
 import { SummaryView } from "./summary-view.tsx";
 import { Table } from "./table.tsx";
@@ -49,11 +51,14 @@ function messageOf(error: unknown): string {
 
 function useFiles() {
   const [shown, setShown] = useState(NO_FILES);
+  const [excludedCards, setExcludedCards] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const [isRemembering, setRemembering] = useState(false);
   const [status, setStatus] = useState("");
   const [storageProblem, setStorageProblem] = useState("");
   // Files are read in the background, so state from when that started can be out of date.
-  const current = useRef({ shown, isRemembering });
+  const current = useRef({ shown, excludedCards, isRemembering });
   const saves = useRef(Promise.resolve());
 
   /** Run after any earlier one, so the last change always wins. */
@@ -69,21 +74,34 @@ function useFiles() {
     return saves.current;
   }
 
+  function save(): Promise<void> {
+    const { shown, excludedCards } = current.current;
+    return store("remember your files", () =>
+      remember({ files: shown.files, excludedCards: [...excludedCards] }),
+    );
+  }
+
   function show(next: Files): void {
     current.current.shown = next;
     setShown(next);
     if (current.current.isRemembering && !next.isExample) {
-      void store("remember your files", () => rememberFiles(next.files));
+      void save();
     }
   }
 
-  function remember(value: boolean): void {
+  function excludeCards(cards: ReadonlySet<string>): void {
+    current.current.excludedCards = cards;
+    setExcludedCards(cards);
+    const { shown, isRemembering } = current.current;
+    if (isRemembering && !shown.isExample) {
+      void save();
+    }
+  }
+
+  function changeRemembering(value: boolean): void {
     current.current.isRemembering = value;
     setRemembering(value);
-    const { files } = current.current.shown;
-    void (value
-      ? store("remember your files", () => rememberFiles(files))
-      : store("delete the remembered files", forgetFiles));
+    void (value ? save() : store("delete the remembered files", forget));
   }
 
   async function add(dropped: readonly DroppedFile[]): Promise<void> {
@@ -135,23 +153,27 @@ function useFiles() {
 
   useEffect(() => {
     void (async () => {
-      let remembered;
+      let saved;
       try {
-        remembered = await rememberedFiles();
+        saved = await remembered();
       } catch {
         // Some browsers don't allow storage in private windows, which only matters if it's used.
         return;
       }
-      if (remembered === null) {
+      if (saved === null) {
         return;
       }
       const loaded = await Promise.all(
-        remembered.map(({ name, bytes }) =>
+        saved.files.map(({ name, bytes }) =>
           loadFile(name, () => Promise.resolve(bytes)),
         ),
       );
       // Files may have been dropped in already.
       const { files, isExample } = current.current.shown;
+      // This is before remembering is on, so it isn't saved without the files.
+      excludeCards(
+        new Set([...saved.excludedCards, ...current.current.excludedCards]),
+      );
       current.current.isRemembering = true;
       setRemembering(true);
       show({
@@ -163,13 +185,15 @@ function useFiles() {
 
   return {
     ...shown,
+    excludedCards,
+    excludeCards,
     isRemembering,
     status,
     storageProblem,
     add,
     remove,
     clear,
-    remember,
+    remember: changeRemembering,
     showExample,
   };
 }
@@ -293,6 +317,48 @@ function FileList({
   );
 }
 
+/** Choose which cards to count. Only if there's more than one. */
+function CardChoices({
+  exports,
+  excluded,
+  onChange,
+}: {
+  readonly exports: readonly Export[];
+  readonly excluded: ReadonlySet<string>;
+  readonly onChange: (excluded: ReadonlySet<string>) => void;
+}) {
+  const cards = useMemo(() => allCards(exports), [exports]);
+  if (cards.length < 2) {
+    return null;
+  }
+  return (
+    <fieldset class="cards">
+      <legend>Cards to count</legend>
+      <p class="note">
+        Uncheck any that you don't use yourself, such as your family's.
+      </p>
+      <div class="checks">
+        {cards.map(({ card, trips }) => (
+          <label key={card}>
+            <input
+              type="checkbox"
+              checked={!excluded.has(card)}
+              onChange={({ currentTarget: { checked } }) => {
+                const others = [...excluded].filter((other) => other !== card);
+                onChange(new Set(checked ? others : [...others, card]));
+              }}
+            />{" "}
+            {cardName(card)}{" "}
+            <span class="note">
+              {formatCount(trips)} {trips === 1 ? "trip" : "trips"}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 const PAGES: readonly { readonly page: Page; readonly name: string }[] = [
   { page: "summary", name: "Summary" },
   { page: "wrapped", name: "Wrapped" },
@@ -307,10 +373,15 @@ export function App() {
     () => checkFiles(state.files),
     [state.files],
   );
+  const { excludedCards } = state;
+  const counted = useMemo(
+    () => withoutCards(exports, excludedCards),
+    [exports, excludedCards],
+  );
   const summary = useMemo(
     () =>
-      exports.some(({ trips }) => trips.length > 0) ? summarize(exports) : null,
-    [exports],
+      counted.some(({ trips }) => trips.length > 0) ? summarize(counted) : null,
+    [counted],
   );
   const add = (dropped: readonly DroppedFile[]) => void state.add(dropped);
 
@@ -373,6 +444,11 @@ export function App() {
         <p class="note" role="status">
           {state.status}
         </p>
+        <CardChoices
+          exports={exports}
+          excluded={excludedCards}
+          onChange={state.excludeCards}
+        />
         {!isExample && (files.length > 0 || isRemembering) && (
           <div class="remember">
             <label>
@@ -415,13 +491,17 @@ export function App() {
       )}
       {summary && address.page === "wrapped" && (
         <WrappedView
-          exports={exports}
+          exports={counted}
           year={address.year}
           onChangeYear={(year) => changeAddress({ year })}
         />
       )}
       {!summary && files.some(({ problem }) => problem === null) && (
-        <p>There are no trips in these files.</p>
+        <p>
+          {exports.some(({ trips }) => trips.length > 0)
+            ? "Every card is unchecked, so there's nothing to show."
+            : "There are no trips in these files."}
+        </p>
       )}
 
       <footer>

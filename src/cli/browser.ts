@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { InputError, messageOf } from "./errors.ts";
-import { baseFolder } from "./folder.ts";
+import { baseFolder } from "./settings.ts";
 
 /** The browser was closed, or stopped responding, so nothing more can be done in it. */
 export class BrowserClosedError extends Error {

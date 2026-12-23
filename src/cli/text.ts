@@ -27,6 +27,7 @@ import {
   modeName,
   WEEKDAYS,
 } from "../display/format.ts";
+import { excludedText } from "./cards.ts";
 import { type Column, Layout, type Output, type Row } from "./layout.ts";
 import { type TrendChoice, type Trends, trendsText } from "./trends-text.ts";
 
@@ -54,7 +55,12 @@ function countTable<T>(
   );
 }
 
-function overview(layout: Layout, summary: Summary): string {
+function overview(
+  layout: Layout,
+  summary: Summary,
+  excluded: readonly string[],
+): string {
+  const without = excludedText(excluded);
   const { periods, trips, nyctTrips, rides, days } = summary;
   const [first] = periods;
   const last = periods.at(-1);
@@ -86,6 +92,7 @@ function overview(layout: Layout, summary: Summary): string {
         { cells: ["Without transfers", formatCount(rides.length)] },
       ],
     ),
+    without === null ? [] : layout.note(without),
   );
 }
 
@@ -450,6 +457,8 @@ export interface SummaryOptions {
   readonly changedFares: ReturnType<typeof realFares> | null;
   readonly trends: Trends;
   readonly shownTrends: TrendChoice;
+  /** The cards that were left out. */
+  readonly excluded: readonly string[];
 }
 
 export function summaryText(
@@ -459,7 +468,7 @@ export function summaryText(
 ): string {
   const layout = new Layout(output);
   return [
-    overview(layout, summary),
+    overview(layout, summary, options.excluded),
     rides(layout, summary),
     money(layout, summary),
     rideTimes(layout, summary),

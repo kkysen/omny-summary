@@ -2,6 +2,7 @@
 import { ReferenceConflictError } from "../core/combine.ts";
 import { UnknownFareError } from "../core/fares.ts";
 import { NoTripsError } from "../core/summary.ts";
+import { cardsCommand } from "./cards.ts";
 import type { Command, Result } from "./command.ts";
 import { downloadCommand, signOutCommand } from "./download.ts";
 import { InputError, UsageError } from "./errors.ts";
@@ -24,6 +25,8 @@ Commands:
   summary [files...]  Summarize your OMNY trip history, from the files given,
                       or from the folder your exports are kept in.
   wrapped [files...]  Look back on a year of rides, or this one so far.
+  cards [files...]    Show your cards, and choose which ones to leave out,
+                      such as ones that other people in your family use.
   import <files...>   Copy exports into that folder, named by their dates.
                       The originals aren't changed.
   status              Show what the exports in the folder cover, and any gaps.
@@ -47,6 +50,16 @@ Options for download:
                              then copy them from your downloads folder.
   --browser <path>           Use this browser: Chrome, or one based on it.
                              The default is the first one found.
+
+Options for cards:
+  --exclude 1234             Leave out the card whose number ends in this,
+                             from now on. Can be given more than once.
+  --include 1234             Stop leaving it out.
+
+Options for summary and wrapped:
+  --exclude-card 1234        Leave out this card too, only this time.
+                             Can be given more than once.
+  --all-cards                Don't leave out the ones from \`omny cards\`.
 
 Options for summary:
   --from YYYY-MM-DD          Leave out trips before this day.
@@ -79,6 +92,7 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["download", downloadCommand],
   ["summary", summaryCommand],
   ["wrapped", wrappedCommand],
+  ["cards", cardsCommand],
   ["import", importCommand],
   ["status", statusCommand],
   ["folder", folderCommand],

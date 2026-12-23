@@ -4,14 +4,8 @@ import { combineTrips, ReferenceConflictError } from "../core/combine.ts";
 import { type Command, parseArguments } from "./command.ts";
 import { UsageError } from "./errors.ts";
 import { type ExportFile, readFiles, tryReadFiles } from "./files.ts";
-import {
-  exportName,
-  findFolder,
-  FOLDER_OPTION,
-  listFolder,
-  makeFolder,
-  writeWhole,
-} from "./folder.ts";
+import { exportName, findFolder, FOLDER_OPTION, listFolder } from "./folder.ts";
+import { makeFolder, writeWhole } from "./settings.ts";
 import { formatCount } from "../display/format.ts";
 import { Layout } from "./layout.ts";
 

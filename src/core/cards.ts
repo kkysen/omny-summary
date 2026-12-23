@@ -1,7 +1,48 @@
-import type { Trip } from "./export.ts";
+import { combineTrips, tripPeriod } from "./combine.ts";
+import type { Export, Trip } from "./export.ts";
 import { type Cents, sum } from "./money.ts";
 import type { Summary } from "./summary.ts";
+import { later } from "./time.ts";
 import { capReachedDates, realFares } from "./weekly-cap.ts";
+
+export interface CardTrips {
+  /** Its transit account number, so only show the end of it. */
+  readonly card: string;
+  readonly trips: number;
+}
+
+/** Every card in the exports, with the most trips first. */
+export function allCards(exports: readonly Export[]): CardTrips[] {
+  return [...Map.groupBy(combineTrips(exports), ({ card }) => card)]
+    .map(([card, trips]) => ({ card, trips: trips.length }))
+    .sort((a, b) => b.trips - a.trips);
+}
+
+/** The exports without the trips on some cards. They still cover the same dates. */
+export function withoutCards(
+  exports: readonly Export[],
+  excluded: ReadonlySet<string>,
+): readonly Export[] {
+  if (excluded.size === 0) {
+    return exports;
+  }
+  return exports.map((e): Export => {
+    // What it covers can depend on its trips, so find that before leaving any out.
+    const actual = tripPeriod(e.trips);
+    const requested =
+      e.requested && actual
+        ? {
+            start: e.requested.start,
+            end: later(e.requested.end, actual.end),
+          }
+        : (e.requested ?? actual);
+    return {
+      ...e,
+      requested,
+      trips: e.trips.filter(({ card }) => !excluded.has(card)),
+    };
+  });
+}
 
 export interface CardSummary {
   /** Its transit account number, so only show the end of it. */

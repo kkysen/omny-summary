@@ -562,6 +562,17 @@ input[aria-invalid="true"] {
   accent-color: var(--data);
 }
 
+.cards {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.cards legend {
+  padding: 0;
+  font-weight: 600;
+}
+
 .week {
   margin-bottom: 8px;
 }

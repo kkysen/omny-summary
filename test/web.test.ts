@@ -245,6 +245,41 @@ test("fares and caps can be changed, and are in the address", async () => {
   await waitFor("location.hash.includes('rides=-50')");
 });
 
+test("cards can be left out, which is remembered with the files", async () => {
+  const rows = [
+    { time: "2025-03-04 08:00:00", fare: 290, card: "MINE-1111" },
+    { time: "2025-03-03 08:00:00", fare: 290, card: "MINE-1111" },
+    { time: "2025-03-02 08:00:00", fare: 290, card: "THEIRS-2222" },
+  ];
+  const paid = () =>
+    view.evaluate<string>("document.querySelector('.tile strong').innerText");
+  const click = (selector: string) =>
+    view.evaluate(
+      `document.querySelector(${JSON.stringify(selector)}).click()`,
+    );
+  await load();
+  await drop({ "a.csv": csv(rows) });
+  await waitForText("Cards to count");
+  expect(await paid()).toBe("3");
+  await click(".cards label:nth-child(2) input");
+  await waitFor("document.querySelector('.tile strong').innerText === '2'");
+  await click(".remember input");
+  await Bun.sleep(100);
+  // Nothing from the files is in the address.
+  expect(await view.evaluate<string>("location.hash")).toBe("");
+
+  await load();
+  await waitForText("Cards to count");
+  await waitFor("document.querySelector('.tile strong').innerText === '2'");
+  await click(".cards label:nth-child(1) input");
+  await waitForText("Every card is unchecked");
+  await clickButton("Delete the remembered files");
+  await Bun.sleep(100);
+  await load();
+  await Bun.sleep(100);
+  expect(await pageText()).not.toContain("a.csv");
+});
+
 test("the week, the hours, and the message to OMNY", async () => {
   await load();
   await clickButton("Try it with made-up data");
