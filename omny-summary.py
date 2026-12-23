@@ -8,19 +8,22 @@
 # ///
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 from pathlib import Path
 import re
-from typing import Self, cast
+from typing import Self
 from zipfile import ZipFile, is_zipfile
 from zoneinfo import ZoneInfo
 import pandas as pd
-from pandas import DataFrame, Series, Timestamp
+from pandas import DataFrame, Timestamp
 import typer
 from typer import Option
 
 
 FARE = Decimal("2.90")
+
+WEEKLY_CAP_TRIP = "Free Trip – Weekly Fare Cap"
 
 
 def round_to_cent(amount: Decimal) -> Decimal:
@@ -86,67 +89,34 @@ class FareCap:
         days = int(match.group(2))
         return cls(days=days, cap=cap)
 
-    def calculate_savings(self, df: DataFrame) -> FareCapResult:
-        first = Timestamp.min
-        trips = 0
-        rides = 0
-
-        total_uncapped_fare = Decimal(0)
+    def calculate_savings(self, rides: DataFrame, days: int) -> FareCapResult:
+        """
+        `rides` are the paid or capped rides (no transfers), oldest first.
+        """
         total_capped_fare = Decimal(0)
         caps_hit = 0
+        first: date | None = None
+        trips = 0
 
-        first_trip_time: Timestamp = df.iloc[-1]["Trip Time"]
-        last_trip_time: Timestamp = df.iloc[0]["Trip Time"]
-        days = (last_trip_time - first_trip_time).round("1D").days
-
-        for i, trip in df.iloc[::-1].iterrows():
-            time: Timestamp = trip["Trip Time"]
-            mode = trip["Mode"]
-            product_type = trip["Product Type"]
-            _fare = Decimal(str(trip["Fare Amount ($)"]).lstrip("$"))
-            nyct = mode == "Subway" or mode == "Bus"
-            non_transfer = (
-                product_type == "PAYGO"
-                or product_type == "Stored Value"
-                or product_type == "Free Trip – Weekly Fare Cap"
-            )
-
-            if not nyct or not non_transfer:
-                continue
-
-            rides += 1
-            uncapped_fare = self.fare
-
-            days_since_first = (time.date() - first.date()).days
-            if days_since_first >= self.days:
-                first = time
-                # print(first.date())
+        for time in rides["Trip Time"]:
+            day = time.date()
+            if first is None or (day - first).days >= self.days:
+                first = day
                 trips = 1
             else:
                 trips += 1
             if trips < self.trips:
-                capped_fare = self.fare
+                total_capped_fare += self.fare
             elif trips == self.trips:
-                capped_fare = self.last_fare
+                total_capped_fare += self.last_fare
                 caps_hit += 1
-            else:
-                capped_fare = Decimal(0)
-
-            total_uncapped_fare += uncapped_fare
-            total_capped_fare += capped_fare
-
-            if self.days == 7:
-                pass
-                # print(
-                #     f"time={time.strftime("%m/%d/%Y %I:%M %p")}, days={days_since_first}, trips={trips}, fare={fare}, capped_fare={capped_fare}, type={product_type}"
-                # )
 
         return FareCapResult(
             cap=self,
-            uncapped_fare=total_uncapped_fare,
+            uncapped_fare=self.fare * len(rides),
             capped_fare=total_capped_fare,
             caps_hit=caps_hit,
-            rides=rides,
+            rides=len(rides),
             days=days,
         )
 
@@ -165,32 +135,38 @@ def read_trip_history(path: Path) -> DataFrame:
     if times.dt.tz is not None:
         times = times.dt.tz_convert(ZoneInfo("America/New_York")).dt.tz_localize(None)
     df["Trip Time"] = times
+    df["Fare"] = df["Fare Amount ($)"].str.replace("$", "", regex=False).apply(Decimal)
     return df
 
 
 def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap]):
-    weekly_cap = FareCap(days=7, cap=34)
-    monthly_cap = FareCap(days=30, cap=132)
+    df = df.sort_values("Trip Time", kind="stable", ignore_index=True)
+
+    weekly_cap = FareCap(days=7, cap=34, fare=Decimal("2.90"))
+    monthly_cap = FareCap(days=30, cap=132, fare=Decimal("2.90"))
     new_weekly_cap = FareCap(days=7, cap=35, fare=Decimal("3.00"))
 
-    trip_times: Series[Timestamp] = df["Trip Time"]
-    first_trip_time = trip_times.iloc[-1]
-    last_trip_time = trip_times.iloc[0]
+    first_trip_time: Timestamp = df["Trip Time"].iloc[0]
+    last_trip_time: Timestamp = df["Trip Time"].iloc[-1]
     total_days = (last_trip_time - first_trip_time).round("1D").days
 
     print(f"{len(df)} trips in {total_days} days")
     print()
 
-    print(f"first: {first_trip_time.strftime('%m/%d/%Y %I:%M %p')}")
-    print(f" last: {last_trip_time.strftime('%m/%d/%Y %I:%M %p')}")
+    time_format = "%m/%d/%Y %I:%M %p"
+    print(f"first: {first_trip_time.strftime(time_format)}")
+    print(f" last: {last_trip_time.strftime(time_format)}")
     print()
 
+    is_nyct = df["Mode"].isin(["Subway", "Bus"])
     mode = df["Mode"].value_counts().rename(index={"Light Rail": "JFK AirTrain"})
-    mode["NYCT"] = mode["Subway"] + mode["Bus"]
+    mode["NYCT"] = is_nyct.sum()
     print(mode.to_string())
     print()
 
-    product_type = df["Product Type"].value_counts()
+    # Newer exports list free transfers as "Stored Value" for $0.00 instead of "Free Transfer".
+    is_transfer = (df["Fare"] == 0) & (df["Product Type"] != WEEKLY_CAP_TRIP)
+    product_type = df["Product Type"].mask(is_transfer, "Free Transfer").value_counts()
     print(product_type.to_string())
     print()
 
@@ -198,20 +174,14 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
     print(fare_amount.to_string())
     print()
 
-    def calc_fare(df: DataFrame) -> Series:
-        return df["Fare Amount ($)"].str.replace("$", "", regex=False).apply(Decimal)
+    rides = df[is_nyct & ~is_transfer]
 
-    fare = calc_fare(df)
-    total_fare = cast(Decimal, fare.sum())
-    fare_saved = (
-        product_type["Free Trip – Weekly Fare Cap"]
-        + fare_amount[f"${weekly_cap.last_fare}"]
-    ) * FARE
+    total_fare = sum(df["Fare"], Decimal(0))
+    total_nyct_fare = sum(rides["Fare"], Decimal(0))
+    fare_saved = FARE * len(rides) - total_nyct_fare
     uncapped_fare = total_fare + fare_saved
     weeks_capped = fare_amount[f"${weekly_cap.last_fare}"]
-    nyct_fare = calc_fare(df[df["Mode"].isin(["Subway", "Bus"])])
-    total_nyct_fare = cast(Decimal, nyct_fare.sum())
-    fare_per_ride = total_nyct_fare / len(nyct_fare)
+    fare_per_ride = total_nyct_fare / len(rides)
     print(f"    Total Fare: ${total_fare}")
     print(f"  Weeks Capped: {weeks_capped}")
     print(f"Fare Cap Saved: ${fare_saved}, {percent(fare_saved, uncapped_fare)}%")
@@ -229,16 +199,16 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
         print(
             f"   Combined Savings: ${future_fare_saved + fare_saved}, {percent(future_fare_saved + fare_saved, uncapped_fare)}%"
         )
-        fare_per_ride = (total_nyct_fare - future_fare_saved) / len(nyct_fare)
+        fare_per_ride = (total_nyct_fare - future_fare_saved) / len(rides)
         print(f"      Fare per Ride: ${round_to_cent(fare_per_ride)}")
         print()
 
     for cap in [weekly_cap, monthly_cap, new_weekly_cap]:
-        print(f"{cap.calculate_savings(df)}")
+        print(f"{cap.calculate_savings(rides, total_days)}")
     if other_fare_caps:
         print()
     for cap in other_fare_caps:
-        print(f"{cap.calculate_savings(df)}")
+        print(f"{cap.calculate_savings(rides, total_days)}")
 
 
 def main(
