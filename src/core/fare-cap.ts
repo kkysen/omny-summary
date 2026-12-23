@@ -19,6 +19,13 @@ export interface FareCap {
   readonly fare: Cents | null;
 }
 
+/** The ones that every summary shows. */
+export const COMPARED_CAPS: readonly FareCap[] = [
+  { days: 7, cap: 3400, fare: 290 },
+  { days: 30, cap: 13200, fare: 290 },
+  { days: 7, cap: 3500, fare: 300 },
+];
+
 export interface FareCapResult {
   readonly cap: FareCap;
   /** The fares used, lowest first. */

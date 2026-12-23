@@ -1,4 +1,8 @@
-import { type FareCap, simulateFareCap } from "../core/fare-cap.ts";
+import {
+  COMPARED_CAPS,
+  type FareCap,
+  simulateFareCap,
+} from "../core/fare-cap.ts";
 import { summarize } from "../core/summary.ts";
 import { type LocalDate, parseLocalDate } from "../core/time.ts";
 import { trends } from "../core/trends.ts";
@@ -9,12 +13,6 @@ import { findFolder, FOLDER_OPTION, listFolder } from "./folder.ts";
 import { summaryJson } from "./json.ts";
 import { summaryText } from "./text.ts";
 import { TREND_CHOICES, type TrendChoice } from "./trends-text.ts";
-
-const COMPARED_CAPS: readonly FareCap[] = [
-  { days: 7, cap: 3400, fare: 290 },
-  { days: 30, cap: 13200, fare: 290 },
-  { days: 7, cap: 3500, fare: 300 },
-];
 
 function parseFareCap(text: string): FareCap {
   const match = /^\$(\d+)\/(\d+) days$/.exec(text);

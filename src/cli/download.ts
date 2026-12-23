@@ -29,7 +29,7 @@ import {
   makeFolder,
   writeWhole,
 } from "./folder.ts";
-import { formatCount } from "./format.ts";
+import { formatCount } from "../display/format.ts";
 import { Layout, type Output } from "./layout.ts";
 import { OmnySite, signInUrl, type Site } from "./omny-site.ts";
 import { openMyBrowser } from "./my-browser.ts";

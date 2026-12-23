@@ -12,7 +12,7 @@ import { type Command, parseArguments } from "./command.ts";
 import { UsageError } from "./errors.ts";
 import { readFiles } from "./files.ts";
 import { findFolder, FOLDER_OPTION, listFolder } from "./folder.ts";
-import { formatCount, formatDate, formatTime } from "./format.ts";
+import { formatCount, formatDate, formatTime } from "../display/format.ts";
 import { Layout } from "./layout.ts";
 
 function formatAge(until: LocalTime): string {

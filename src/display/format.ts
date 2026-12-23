@@ -64,3 +64,15 @@ export function formatRatio(part: number, total: number): string {
     ? "n/a"
     : (divideRounded(part * 10, total) / 10).toFixed(1);
 }
+
+/** OMNY calls some modes something else. */
+export function modeName(mode: string): string {
+  switch (mode) {
+    case "Light Rail":
+      return "JFK AirTrain";
+    case "UNKNOWN":
+      return "Unknown";
+    default:
+      return mode;
+  }
+}

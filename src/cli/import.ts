@@ -12,7 +12,7 @@ import {
   makeFolder,
   writeWhole,
 } from "./folder.ts";
-import { formatCount } from "./format.ts";
+import { formatCount } from "../display/format.ts";
 import { Layout } from "./layout.ts";
 
 /** What's in a file, without where it came from. */

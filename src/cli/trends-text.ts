@@ -1,11 +1,16 @@
 import type { TrendPoint } from "../core/trends.ts";
+import { formatCount, MONTHS } from "../display/format.ts";
 import {
-  formatCount,
-  formatMoney,
-  formatPerRide,
-  formatRatio,
-  MONTHS,
-} from "./format.ts";
+  type Measure,
+  MEASURES,
+  PAID,
+  PER_RIDE,
+  PER_WEEK,
+  pointName,
+  RIDES,
+  SAVED,
+  WEEKS_CAPPED,
+} from "../display/measures.ts";
 import type { ChartColumn, Column, Layout } from "./layout.ts";
 
 export interface Trends {
@@ -15,65 +20,6 @@ export interface Trends {
 
 export const TREND_CHOICES = ["main", "all", "none"] as const;
 export type TrendChoice = (typeof TREND_CHOICES)[number];
-
-interface Measure {
-  readonly name: string;
-  /** `null` if there's nothing to measure, such as the fare per ride without rides. */
-  readonly value: (point: TrendPoint) => number | null;
-  readonly text: (point: TrendPoint) => string;
-  readonly isMain: boolean;
-}
-
-function count(
-  name: string,
-  value: (point: TrendPoint) => number,
-  isMain = false,
-): Measure {
-  return { name, value, text: (point) => formatCount(value(point)), isMain };
-}
-
-function money(
-  name: string,
-  value: (point: TrendPoint) => number,
-  isMain = false,
-): Measure {
-  return { name, value, text: (point) => formatMoney(value(point)), isMain };
-}
-
-const RIDES = count("Rides", (point) => point.rides, true);
-const PAID = money("Paid", (point) => point.totalFare, true);
-const PER_RIDE: Measure = {
-  name: "Per ride",
-  value: ({ rideFare, rides }) => (rides === 0 ? null : rideFare / rides),
-  text: ({ rideFare, rides }) => formatPerRide(rideFare, rides),
-  isMain: true,
-};
-const PER_WEEK: Measure = {
-  name: "Rides per week",
-  value: ({ rides, days }) => (rides * 7) / days,
-  text: ({ rides, days }) => formatRatio(rides * 7, days),
-  isMain: false,
-};
-const SAVED = money("Saved by the weekly cap", (point) => point.fareCapSaved);
-const WEEKS_CAPPED = count("Weeks capped", (point) => point.weeksCapped);
-
-const MEASURES: readonly Measure[] = [
-  RIDES,
-  PAID,
-  PER_RIDE,
-  PER_WEEK,
-  SAVED,
-  WEEKS_CAPPED,
-  count("Subway rides", (point) => point.subwayRides),
-  count("Bus rides", (point) => point.busRides),
-  count("Free transfers", (point) => point.transfers),
-];
-
-/** `2026` or `Mar 2026`. */
-function pointName({ name }: TrendPoint): string {
-  const [year = "", month] = name.split("-");
-  return month === undefined ? year : `${MONTHS[Number(month) - 1]} ${year}`;
-}
 
 function table(
   layout: Layout,

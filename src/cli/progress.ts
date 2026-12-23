@@ -1,6 +1,6 @@
 import type { Piece } from "../core/download.ts";
 import { addDays } from "../core/time.ts";
-import { formatCount, formatDate } from "./format.ts";
+import { formatCount, formatDate } from "../display/format.ts";
 import { bar, Layout, type Output, type Style } from "./layout.ts";
 
 export type PieceState =

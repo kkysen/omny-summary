@@ -16,23 +16,13 @@ import {
   formatPercent,
   formatPerRide,
   formatTime,
-} from "./format.ts";
+  modeName,
+} from "../display/format.ts";
 import { type Column, Layout, type Output, type Row } from "./layout.ts";
 import { type TrendChoice, type Trends, trendsText } from "./trends-text.ts";
 
 const LABEL: Column = {};
 const NUMBER: Column = { align: "right" };
-
-function modeName(mode: string): string {
-  switch (mode) {
-    case "Light Rail":
-      return "JFK AirTrain";
-    case "UNKNOWN":
-      return "Unknown";
-    default:
-      return mode;
-  }
-}
 
 function countTable<T>(
   layout: Layout,

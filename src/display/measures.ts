@@ -1,0 +1,87 @@
+import type { TrendPoint } from "../core/trends.ts";
+import {
+  formatCount,
+  formatMoney,
+  formatPerRide,
+  formatRatio,
+  MONTHS,
+} from "./format.ts";
+
+/** Something to graph for each year or month. */
+export interface Measure {
+  readonly name: string;
+  /** What `value` is in, with money in cents. */
+  readonly unit: "count" | "money";
+  /** `null` if there's nothing to measure, such as the fare per ride without rides. */
+  readonly value: (point: TrendPoint) => number | null;
+  readonly text: (point: TrendPoint) => string;
+  readonly isMain: boolean;
+}
+
+function count(
+  name: string,
+  value: (point: TrendPoint) => number,
+  isMain = false,
+): Measure {
+  return {
+    name,
+    unit: "count",
+    value,
+    text: (point) => formatCount(value(point)),
+    isMain,
+  };
+}
+
+function money(
+  name: string,
+  value: (point: TrendPoint) => number,
+  isMain = false,
+): Measure {
+  return {
+    name,
+    unit: "money",
+    value,
+    text: (point) => formatMoney(value(point)),
+    isMain,
+  };
+}
+
+export const RIDES = count("Rides", (point) => point.rides, true);
+export const PAID = money("Paid", (point) => point.totalFare, true);
+export const PER_RIDE: Measure = {
+  name: "Per ride",
+  unit: "money",
+  value: ({ rideFare, rides }) => (rides === 0 ? null : rideFare / rides),
+  text: ({ rideFare, rides }) => formatPerRide(rideFare, rides),
+  isMain: true,
+};
+export const PER_WEEK: Measure = {
+  name: "Rides per week",
+  unit: "count",
+  value: ({ rides, days }) => (days === 0 ? null : (rides * 7) / days),
+  text: ({ rides, days }) => formatRatio(rides * 7, days),
+  isMain: false,
+};
+export const SAVED = money(
+  "Saved by the weekly cap",
+  (point) => point.fareCapSaved,
+);
+export const WEEKS_CAPPED = count("Weeks capped", (point) => point.weeksCapped);
+
+export const MEASURES: readonly Measure[] = [
+  RIDES,
+  PAID,
+  PER_RIDE,
+  PER_WEEK,
+  SAVED,
+  WEEKS_CAPPED,
+  count("Subway rides", (point) => point.subwayRides),
+  count("Bus rides", (point) => point.busRides),
+  count("Free transfers", (point) => point.transfers),
+];
+
+/** `2026` or `Mar 2026`. */
+export function pointName({ name }: TrendPoint): string {
+  const [year = "", month] = name.split("-");
+  return month === undefined ? year : `${MONTHS[Number(month) - 1]} ${year}`;
+}
