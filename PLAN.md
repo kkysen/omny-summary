@@ -13,10 +13,9 @@ Each stage works on its own and is committed in pieces, one commit per separate 
 Everything except Wrapped comes first.
 This has only what's left: remove a stage once it's done.
 
-| Stage | What                                          | Done when                                            |
-| ----- | --------------------------------------------- | ---------------------------------------------------- |
-| 8     | [More in the summary](#8-more-in-the-summary) | Cap progress and cards are in both                   |
-| 9     | [OMNY Wrapped](#9-omny-wrapped)               | Both can show a year, defaulting to this year so far |
+| Stage | What                            | Done when                                            |
+| ----- | ------------------------------- | ---------------------------------------------------- |
+| 9     | [OMNY Wrapped](#9-omny-wrapped) | Both can show a year, defaulting to this year so far |
 
 ## What we know about OMNY
 
@@ -87,6 +86,7 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   - Choices can be in its address, so they can be shared, but never anything from the files.
   - It has to work on phones, with a keyboard, and in light and dark mode.
   - Its tests run the built website in a real browser, with `Bun.WebView`.
+- Card numbers are never shown whole, and `--json` leaves them out, so the results are safer to share.
 - A cap or pass has one text form, such as `$35/7 days at $3.00`,
   which `--fare-cap`, the tables, and the website's address all use.
 - Money is whole cents, never floating-point dollars.
@@ -101,16 +101,6 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   Tests use made-up trips, which can be based on real ones:
   keep the patterns that matter, such as a week's order of rides and fares,
   but change the dates and times, and make up the card and reference numbers.
-
-## 8. More in the summary
-
-In both the CLI and the website:
-
-- **This week's cap:** spent so far, rides left until they're free, and when the week ends,
-  as of the newest export.
-- **When you ride:** an hour by weekday heatmap.
-- **By card:** rides and spending on each, and what splitting rides between cards cost in missed caps.
-- **Odd charges:** the weekly cap check's list, with a button to copy it for a message to OMNY.
 
 ## 9. OMNY Wrapped
 

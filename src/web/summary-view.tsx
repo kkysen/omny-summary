@@ -1,9 +1,18 @@
 import type { ComponentChildren } from "preact";
 
+import { useMemo } from "preact/hooks";
+
+import { cardsIn } from "../core/cards.ts";
 import type { Cents } from "../core/money.ts";
+import { countByHour } from "../core/ride-times.ts";
 import type { Count, Summary } from "../core/summary.ts";
+import { dateOf, newYorkTime } from "../core/time.ts";
 import type { WeeklyCapDifference } from "../core/weekly-cap.ts";
+import { splitCostText } from "../display/cards.ts";
+import { currentWeekNote, untilFreeText } from "../display/current-week.ts";
+import { oddChargesMessage } from "../display/odd-charges.ts";
 import {
+  cardName,
   formatCount,
   formatDate,
   formatMoney,
@@ -13,6 +22,8 @@ import {
   modeName,
 } from "../display/format.ts";
 import type { ChangeAddress, Address } from "./address.ts";
+import { CopyMessage } from "./copy-message.tsx";
+import { HourHeatmap } from "./heatmap.tsx";
 import { FareCaps } from "./fare-caps.tsx";
 import { type Column, type Row, Table } from "./table.tsx";
 import { TrendsSection } from "./trends-section.tsx";
@@ -143,6 +154,87 @@ function Rides({ summary }: SectionProps) {
   );
 }
 
+function CurrentWeeks({ summary }: SectionProps) {
+  const today = dateOf(newYorkTime(Date.now()));
+  return (
+    <section>
+      <h2>This week's cap</h2>
+      <div class="tables">
+        {summary.currentWeeks.map((week) => {
+          const { card, spent, cap, end } = week;
+          const isFree = week.ridesUntilFree === 0;
+          return (
+            <div key={card} class="week">
+              <strong>
+                {isFree
+                  ? "Rides are free now"
+                  : `${untilFreeText(week)} until they're free`}
+              </strong>
+              <div class="progress">
+                <progress
+                  aria-label={`Spent on the ${cardName(card).toLowerCase()}`}
+                  max={cap}
+                  value={spent}
+                />
+                <span>
+                  {formatMoney(spent)} of {formatMoney(cap)}
+                </span>
+              </div>
+              <p class="note">
+                {cardName(card)}. The week's last day is {formatDate(end)}.
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <p class="note">{currentWeekNote(summary, today)}</p>
+    </section>
+  );
+}
+
+function RideTimes({ summary }: SectionProps) {
+  const counts = useMemo(() => countByHour(summary.rides), [summary]);
+  return (
+    <section>
+      <h2>When you ride</h2>
+      <HourHeatmap counts={counts} />
+      <p class="note">Subway and bus rides, without transfers.</p>
+    </section>
+  );
+}
+
+/** Only if there's more than one card. */
+function ByCard({ summary }: SectionProps) {
+  const { cards, splitCost } = useMemo(() => cardsIn(summary), [summary]);
+  if (cards.length < 2) {
+    return null;
+  }
+  return (
+    <section>
+      <h2>By card</h2>
+      <Table
+        label="Cards"
+        columns={[
+          { header: "Card" },
+          { header: "Rides", align: "right" },
+          { header: "Capped", align: "right" },
+          { header: "Paid", align: "right" },
+        ]}
+        rows={cards.map(({ card, rides, weeksCapped, totalFare }) => ({
+          cells: [
+            cardName(card),
+            formatCount(rides),
+            formatCount(weeksCapped),
+            formatMoney(totalFare),
+          ],
+          bar: totalFare,
+        }))}
+      />
+      <p class="note">{splitCostText(splitCost)}</p>
+    </section>
+  );
+}
+
 function Money({ summary }: SectionProps) {
   const { totalFare, rideFare, fareCapSaved } = summary;
   const uncappedFare = totalFare + fareCapSaved;
@@ -223,6 +315,7 @@ function Compared({ difference }: { readonly difference: Cents }) {
 function WeeklyCap({ summary }: SectionProps) {
   const check = summary.weeklyCapCheck;
   const { charged, expected, expectedWithoutFreeRides, differences } = check;
+  const message = oddChargesMessage(differences);
   const hasFewerRides = expectedWithoutFreeRides !== expected;
   return (
     <section>
@@ -285,6 +378,7 @@ function WeeklyCap({ summary }: SectionProps) {
           rows={differences.flatMap(differenceRows)}
         />
       )}
+      {message !== null && <CopyMessage message={message} />}
       {differences.some(({ kind }) => kind === "uncounted") && (
         <p class="note">
           OMNY left the “not counted” rides out of the capped week that started
@@ -304,10 +398,13 @@ export function SummaryView({ summary, address, onChange }: SummaryViewProps) {
   return (
     <>
       <Overview summary={summary} />
+      <CurrentWeeks summary={summary} />
       <TrendsSection summary={summary} />
       <Money summary={summary} />
       <WeeklyCap summary={summary} />
       <FareCaps summary={summary} address={address} onChange={onChange} />
+      <RideTimes summary={summary} />
+      <ByCard summary={summary} />
       <Rides summary={summary} />
     </>
   );

@@ -78,7 +78,7 @@ function exampleTrips(first: LocalDate, last: LocalDate): TripRow[] {
       const clock = [hour, minute, second]
         .map((part) => String(part).padStart(2, "0"))
         .join(":");
-      trips.push({ card: "EXAMPLE", ...trip, time: `${date} ${clock}` });
+      trips.push({ card: "EXAMPLE 1234", ...trip, time: `${date} ${clock}` });
     };
     const ride = (hour: number, busChance: number) => {
       const { fare, weeklyCap } = fareRulesOn(date);

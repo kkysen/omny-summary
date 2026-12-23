@@ -245,6 +245,27 @@ test("fares and caps can be changed, and are in the address", async () => {
   await waitFor("location.hash.includes('rides=-50')");
 });
 
+test("the week, the hours, and the message to OMNY", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Rides are free now");
+  expect(await pageText()).toContain("$35.00 of $35.00");
+  await view.evaluate(
+    "document.querySelector('.cell').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))",
+  );
+  await waitForText("Mon 12 AM: 0 rides");
+  expect(
+    await view.evaluate<string>(
+      "document.querySelector('.message').textContent",
+    ),
+  ).toContain("not counted toward the capped week");
+  // The browser doesn't allow it here without a real click, and then it has to say so.
+  await clickButton("Copy a message to OMNY");
+  await waitFor(
+    "/Copied|didn't allow/.test(document.querySelector('.buttons [role=status]').innerText)",
+  );
+});
+
 test("the made-up data is replaced by the user's files", async () => {
   await load();
   await clickButton("Try it with made-up data");

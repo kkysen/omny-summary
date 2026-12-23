@@ -551,3 +551,67 @@ input[aria-invalid="true"] {
   width: 100%;
   accent-color: var(--data);
 }
+
+.week {
+  margin-bottom: 8px;
+}
+
+.message {
+  overflow-wrap: anywhere;
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+/* Heatmap */
+
+.heatmap {
+  display: grid;
+  grid-template-columns: auto repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  max-width: 760px;
+}
+
+.heatmap .day,
+.heatmap .hour {
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+}
+
+.heatmap .day {
+  align-self: center;
+  padding-right: 6px;
+}
+
+.heatmap .hour {
+  grid-column: span 6;
+}
+
+.cell {
+  height: 26px;
+  border-radius: 3px;
+  background: color-mix(
+    in oklab,
+    var(--data) calc(var(--share) * 100%),
+    var(--grid)
+  );
+  forced-color-adjust: none;
+}
+
+.cell.active {
+  outline: 2px solid var(--text);
+}
+
+.heatmap-value {
+  margin: 8px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hours th,
+.hours td {
+  padding: 2px 12px 2px 0;
+}
+
+.hours tbody th:not(.right) {
+  min-width: 0;
+  white-space: nowrap;
+}
