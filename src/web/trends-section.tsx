@@ -219,7 +219,7 @@ export function TrendsSection(props: TrendsSectionProps) {
                   From {name}
                 </option>
               ))}
-              <option value="cap">OMNY's weeks for the cap</option>
+              <option value="cap">OMNY caps</option>
             </select>
           </label>
         </p>
