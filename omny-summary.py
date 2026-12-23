@@ -21,9 +21,20 @@ import typer
 from typer import Option
 
 
-FARE = Decimal("2.90")
+# The base fare from each date on, newest first.
+FARES = [
+    (date(2026, 1, 4), Decimal("3.00")),
+    (date(2023, 8, 20), Decimal("2.90")),
+]
 
 WEEKLY_CAP_TRIP = "Free Trip – Weekly Fare Cap"
+
+
+def fare_on(day: date) -> Decimal:
+    for start, fare in FARES:
+        if day >= start:
+            return fare
+    raise ValueError(f"no known fare for {day}, before {FARES[-1][0]}")
 
 
 def round_to_cent(amount: Decimal) -> Decimal:
@@ -67,7 +78,7 @@ class FareCap:
     trips: int
     last_fare: Decimal
 
-    def __init__(self, days: int, cap: int, fare: Decimal = FARE):
+    def __init__(self, days: int, cap: int, fare: Decimal = Decimal("2.90")):
         self.days = days
         self.cap = Decimal(cap)
         self.fare = fare
@@ -175,11 +186,12 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
     print(fare_amount.to_string())
     print()
 
-    rides = df[is_nyct & ~is_transfer]
+    rides = df[is_nyct & ~is_transfer].copy()
+    rides["Full Fare"] = [fare_on(time.date()) for time in rides["Trip Time"]]
 
     total_fare = sum(df["Fare"], Decimal(0))
     total_nyct_fare = sum(rides["Fare"], Decimal(0))
-    fare_saved = FARE * len(rides) - total_nyct_fare
+    fare_saved = sum(rides["Full Fare"], Decimal(0)) - total_nyct_fare
     uncapped_fare = total_fare + fare_saved
     weeks_capped = fare_amount[f"${weekly_cap.last_fare}"]
     fare_per_ride = total_nyct_fare / len(rides)
