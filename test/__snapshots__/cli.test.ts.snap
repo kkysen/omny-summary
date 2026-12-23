@@ -1,0 +1,44 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`the whole summary 1`] = `
+"4 trips in 4 days
+
+first: 12/01/2025 02:00 PM
+  gap: 12/01/2025 03:10 PM to 01/01/2026 12:00 AM (no data)
+ last: 01/04/2026 12:30 PM
+
+Mode
+Subway          2
+JFK AirTrain    1
+Bus             1
+NYCT            3
+
+Product Type
+PAYGO    4
+
+Fare Amount ($)
+$2.90    2
+$8.50    1
+$3.00    1
+
+    Total Fare: $17.30
+  Weeks Capped: 0
+Fare Cap Saved: $0.00, 0.00%
+ Uncapped Fare: $17.30
+ Fare per Ride: $2.93
+
+Weekly Cap Check: charged $8.80 for 3 rides
+  for the same rides: expected $8.80 (charged $0.00 more)
+  without free rides that wouldn't have been free: expected $8.80 (charged $0.00 more)
+
+Future Card Savings: $0.87, 5.03%
+   Combined Savings: $0.87, 5.03%
+      Fare per Ride: $2.64
+
+$8.70 capped to $8.70 ($0.00 saved, 0.00%, $2.90/ride) with 0/0 caps using a fare of $2.90 and cap of $34 per 7 days
+$8.70 capped to $8.70 ($0.00 saved, 0.00%, $2.90/ride) with 0/0 caps using a fare of $2.90 and cap of $132 per 30 days
+$9.00 capped to $9.00 ($0.00 saved, 0.00%, $3.00/ride) with 0/0 caps using a fare of $3.00 and cap of $35 per 7 days
+
+$8.80 capped to $7.90 ($0.90 saved, 10.23%, $2.63/ride) with 1/0 caps using a fare of $2.90 then $3.00 and cap of $5 per 30 days
+"
+`;
