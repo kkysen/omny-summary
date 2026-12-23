@@ -449,3 +449,35 @@ details > summary {
     outline: 2px solid Highlight;
   }
 }
+
+/* Downloads */
+
+.unbroken {
+  white-space: nowrap;
+}
+
+.waiting {
+  display: block;
+  color: var(--text-dim);
+  font-size: 0.875rem;
+}
+
+a.button {
+  display: inline-block;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+progress {
+  flex: 1;
+  max-width: 400px;
+  height: 12px;
+  accent-color: var(--data);
+}

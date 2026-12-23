@@ -13,12 +13,11 @@ Each stage works on its own and is committed in pieces, one commit per separate 
 Everything except Wrapped comes first.
 This has only what's left: remove a stage once it's done.
 
-| Stage | What                                                            | Done when                                                            |
-| ----- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 6     | [Download help on the website](#6-download-help-on-the-website) | The site gives the links needed, and tracks which files have arrived |
-| 7     | [Fare and cap controls](#7-fare-and-cap-controls)               | Changing a fare or cap updates the results right away                |
-| 8     | [More in the summary](#8-more-in-the-summary)                   | Cap progress and cards are in both                                   |
-| 9     | [OMNY Wrapped](#9-omny-wrapped)                                 | Both can show a year, defaulting to this year so far                 |
+| Stage | What                                              | Done when                                             |
+| ----- | ------------------------------------------------- | ----------------------------------------------------- |
+| 7     | [Fare and cap controls](#7-fare-and-cap-controls) | Changing a fare or cap updates the results right away |
+| 8     | [More in the summary](#8-more-in-the-summary)     | Cap progress and cards are in both                    |
+| 9     | [OMNY Wrapped](#9-omny-wrapped)                   | Both can show a year, defaulting to this year so far  |
 
 ## What we know about OMNY
 
@@ -82,6 +81,10 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   - **Files never leave the browser**, and the page says so.
     No analytics, and no requests to other sites with anything from the files.
     Its `Content-Security-Policy` blocks them too.
+  - It can't sign in to OMNY (see [Downloading](#downloading)), so it only gives links for the parts that are missing,
+    which open in the browser where the user is signed in.
+    It can't see the downloads either, so progress comes from the files added.
+    Don't build a server that handles OMNY sign-ins.
   - It has to work on phones, with a keyboard, and in light and dark mode.
   - Its tests run the built website in a real browser, with `Bun.WebView`.
 - Money is whole cents, never floating-point dollars.
@@ -96,24 +99,6 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   Tests use made-up trips, which can be based on real ones:
   keep the patterns that matter, such as a week's order of rides and fares,
   but change the dates and times, and make up the card and reference numbers.
-
-## 6. Download help on the website
-
-The website can't sign in to OMNY (see [Downloading](#downloading)), so start with links:
-
-- Make a link for each piece of the user's history, which they open in the browser where they're signed in to OMNY.
-- The user drops the downloaded files back in.
-- Show a checklist and an overall progress bar of which pieces have arrived, are empty, or are still missing.
-  The page can't see the downloads themselves, so progress comes from the files dropped in.
-- After a failed download, the piece stays on the list with its link, and the page explains the likely causes,
-  such as being signed out.
-- With older files already dropped in, only give links for what's missing.
-
-If that's too much of a chore, a small browser extension could come later.
-It would run on OMNY's own site, so it could download everything with real progress bars and retries,
-sharing its code with `omny download`.
-
-Don't build a server that handles OMNY sign-ins.
 
 ## 7. Fare and cap controls
 
@@ -161,4 +146,6 @@ If part of the year is missing from the exports, say so instead of showing low n
 
 ## Decide when we get there
 
-- **Whether to make the browser extension:** after using the links in stage 6.
+- **Whether to make a browser extension:** after using the website's download links, if they're too much of a chore.
+  It would run on OMNY's own site, so it could download everything with real progress bars and retries,
+  sharing its code with `omny download`.

@@ -15,6 +15,7 @@ import {
   filesInPickedFolder,
   pickedFiles,
 } from "./dropped.ts";
+import { DownloadHelp } from "./download-help.tsx";
 import { exampleFiles } from "./example.ts";
 import {
   addFiles,
@@ -376,6 +377,13 @@ export function App() {
           </p>
         )}
       </section>
+
+      {!isExample && (
+        <DownloadHelp
+          exports={exports}
+          hasBadFiles={files.some(({ problem }) => problem !== null)}
+        />
+      )}
 
       {summary && <SummaryView summary={summary} />}
       {!summary && files.some(({ problem }) => problem === null) && (

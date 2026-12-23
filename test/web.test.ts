@@ -158,6 +158,38 @@ test("files are only remembered if that's turned on", async () => {
   expect(await pageText()).not.toContain("a.zip");
 });
 
+test("downloads are listed until their files are added", async () => {
+  await load();
+  const count = () =>
+    view.evaluate<number>("document.querySelectorAll('a.button').length");
+  const before = await count();
+  expect(before).toBeGreaterThan(6);
+  expect(await pageText()).toContain(`${before} downloads left.`);
+  const href = await view.evaluate<string>(
+    "document.querySelectorAll('a.button')[1].href",
+  );
+  const { origin, searchParams } = new URL(href);
+  expect(origin).toBe("https://omny.info");
+  const dateOf = (name: string) =>
+    searchParams.get(`historyFilters[${name}DateTime]`)?.slice(0, 10) ?? "";
+
+  // Don't open it, since the tests can't use the real site.
+  await view.evaluate(`(() => {
+    const link = document.querySelectorAll("a.button")[1];
+    link.addEventListener("click", (event) => event.preventDefault());
+    link.click();
+  })()`);
+  await waitForText("Waiting for you to add its file");
+  await drop({ "error.zip": "<html></html>" });
+  await waitForText("is a web page, not an export");
+  expect(await count()).toBe(before);
+
+  const [from, until] = [dateOf("start"), dateOf("end")];
+  await drop({ "b.zip": omnyZip({ from: until, to: from, rows: [] }) });
+  await waitForText("Added, with no trips");
+  await waitForText(`${before - 1} downloads left.`);
+});
+
 test("the made-up data is replaced by the user's files", async () => {
   await load();
   await clickButton("Try it with made-up data");
