@@ -88,6 +88,12 @@ test("the address only has what isn't the default", () => {
   }
 });
 
+test("weeks can be the ones that OMNY counted", () => {
+  const address = { ...parseAddress(""), weekStart: "cap" } as const;
+  expect(formatAddress(address)).toBe("week=omny");
+  expect(parseAddress("#week=omny")).toEqual(address);
+});
+
 test("wrong parts of an address are left out", () => {
   expect(
     parseAddress("#page=x&year=1&day=24&week=x&cap=oops&cap=no+cap&rides=1e9"),

@@ -2,6 +2,7 @@ import { useMemo, useState } from "preact/hooks";
 
 import type { Summary } from "../core/summary.ts";
 import { type TrendPoint, trends, type TrendUnit } from "../core/trends.ts";
+import { CAP_CALENDAR_NOTE } from "../display/cap-weeks.ts";
 import { formatCount, WEEKDAY_NAMES } from "../display/format.ts";
 import {
   MEASURES,
@@ -120,22 +121,31 @@ export function TrendsSection(props: TrendsSectionProps) {
       {unit === "week" && (
         <p>
           <label>
-            Weeks start on{" "}
+            Weeks:{" "}
             <select
               class="day-choice"
               value={weekStart}
               onChange={({ currentTarget }) =>
-                onChange({ weekStart: Number(currentTarget.value) })
+                onChange({
+                  weekStart:
+                    currentTarget.value === "cap"
+                      ? "cap"
+                      : Number(currentTarget.value),
+                })
               }
             >
               {WEEKDAY_NAMES.map((name, day) => (
                 <option key={name} value={day}>
-                  {name}
+                  From {name}
                 </option>
               ))}
+              <option value="cap">OMNY's weeks for the cap</option>
             </select>
           </label>
         </p>
+      )}
+      {unit === "week" && weekStart === "cap" && (
+        <p class="note">{CAP_CALENDAR_NOTE}</p>
       )}
       {(hasPartial || hasMissing) && (
         <p class="note">

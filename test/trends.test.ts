@@ -1,9 +1,12 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
+import { sum } from "../src/core/money.ts";
 import { summarize } from "../src/core/summary.ts";
-import type { LocalDate } from "../src/core/time.ts";
-import { trends } from "../src/core/trends.ts";
-import { omnyZip, readCsv, readOne } from "./exports.ts";
+import { dateOf, type LocalDate } from "../src/core/time.ts";
+import { type TrendPoint, trends } from "../src/core/trends.ts";
+import { cappedWeeks } from "../src/core/weekly-cap.ts";
+import { exampleFiles } from "../src/web/example.ts";
+import { bytes, omnyZip, readCsv, readOne, type TripRow } from "./exports.ts";
 
 test("each month and year, with ones missing data in between", async () => {
   const summary = summarize([
@@ -103,4 +106,87 @@ test("weeks can start on any day", async () => {
     ["2025-03-09", 0, 0],
     ["2025-03-16", 1, 1],
   ]);
+});
+
+describe("the weeks that OMNY counted", () => {
+  const weeks = async (rows: readonly TripRow[]) =>
+    trends(summarize([await readCsv(rows)]), "week", "cap").map(
+      ({ name, rides, days, isPartial }) => [name, rides, days, isPartial],
+    );
+  const on = (dates: readonly string[], card = "CARD-A") =>
+    dates.map((date) => ({ time: `${date} 08:00:00`, fare: 290, card }));
+
+  test("start on the first ride after the last one, even without reaching the cap", async () => {
+    expect(
+      await weeks(on(["2025-03-01", "2025-03-09", "2025-03-12", "2025-03-17"])),
+    ).toEqual([
+      // The 8th has no trips, so it isn't shown.
+      ["2025-03-01", 1, 7, false],
+      ["2025-03-09", 2, 7, false],
+      // The 16th isn't either.
+      ["2025-03-17", 1, 1, true],
+    ]);
+  });
+
+  test("are filled in with empty ones when there are no rides", async () => {
+    expect(await weeks(on(["2025-03-01", "2025-03-20"]))).toEqual([
+      ["2025-03-01", 1, 7, false],
+      ["2025-03-08", 0, 7, false],
+      ["2025-03-20", 1, 1, true],
+    ]);
+  });
+
+  test("are from the card with the most taps when they overlap", async () => {
+    const main = ["2025-03-03", "2025-03-04", "2025-03-05", "2025-03-06"];
+    const later = ["2025-03-12", "2025-03-13", "2025-03-14", "2025-03-15"];
+    expect(
+      await weeks([
+        // The other card's first week starts sooner, but has fewer taps.
+        ...on(["2025-03-01", "2025-03-04"], "CARD-B"),
+        ...on(main),
+        // It has more of them later on.
+        ...on(["2025-03-11"]),
+        ...on(later, "CARD-B"),
+      ]),
+    ).toEqual([
+      ["2025-03-01", 1, 2, false],
+      ["2025-03-03", 5, 7, false],
+      ["2025-03-10", 1, 2, false],
+      ["2025-03-12", 4, 4, true],
+    ]);
+  });
+
+  test("were from Monday to Sunday before August 2023", async () => {
+    const rows = on(["2023-03-01", "2023-03-08", "2023-03-13"]).map((row) => ({
+      ...row,
+      fare: 275,
+    }));
+    expect(await weeks(rows)).toEqual([
+      ["2023-02-27", 1, 5, true],
+      ["2023-03-06", 1, 7, false],
+      ["2023-03-13", 1, 1, true],
+    ]);
+  });
+
+  test("count every ride once, whatever OMNY left out", async () => {
+    const files = await Promise.all(
+      exampleFiles().map(({ text }) => readOne(bytes(text))),
+    );
+    const summary = summarize(files);
+    const points = trends(summary, "week", "cap");
+    const total = (count: (point: TrendPoint) => number) =>
+      sum(points.map(count));
+    expect(total(({ rides }) => rides)).toBe(summary.rides.length);
+    expect(total(({ trips }) => trips)).toBe(summary.trips.length);
+    expect(total(({ totalFare }) => totalFare)).toBe(summary.totalFare);
+    expect(total(({ weeksCapped }) => weeksCapped)).toBe(summary.weeksCapped);
+    expect(points.map(({ name }) => name)).toEqual(
+      points.map(({ name }) => name).sort(),
+    );
+    // Every capped week is one of them.
+    const names = new Set(points.map(({ name }) => name));
+    for (const week of cappedWeeks(summary.allRides, summary.allPeriods)) {
+      expect(names).toContain(dateOf(week.first));
+    }
+  });
 });

@@ -1,3 +1,4 @@
+import { capCalendar, datesIn } from "./cap-calendar.ts";
 import type { Trip } from "./export.ts";
 import { type Cents, sum } from "./money.ts";
 import { isTransfer, type Summary, uncappedFareOf } from "./summary.ts";
@@ -11,6 +12,9 @@ import {
 import { capReachedDates } from "./weekly-cap.ts";
 
 export type TrendUnit = "year" | "month" | "week";
+
+/** The day that weeks start on, where 0 is Monday and 6 is Sunday, or `cap` for the weeks that OMNY counted. */
+export type WeekStart = number | "cap";
 
 /** One year, month, or week of a summary. */
 export interface TrendPoint {
@@ -83,45 +87,78 @@ function allDates(
   return dates;
 }
 
+interface Calendar {
+  /** The dates in every point, in order. */
+  readonly dates: readonly LocalDate[];
+  readonly nameOf: (date: LocalDate) => string;
+}
+
+function calendar(
+  periods: readonly Period[],
+  unit: TrendUnit,
+  weekStart: number,
+): Calendar {
+  const nameOf = (date: LocalDate) => pointOf(date, unit, weekStart);
+  return { dates: allDates(periods, nameOf), nameOf };
+}
+
+function capWeekCalendar(
+  summary: Summary,
+  covered: ReadonlySet<LocalDate>,
+): Calendar {
+  const names = new Map<LocalDate, LocalDate>();
+  for (const span of capCalendar(summary, covered)) {
+    for (const date of datesIn(span)) {
+      names.set(date, span.start);
+    }
+  }
+  return {
+    dates: [...names.keys()],
+    // The dates that aren't in any have nothing to count.
+    nameOf: (date) => names.get(date) ?? "",
+  };
+}
+
 /**
  * Oldest first, including the ones in between that have no data.
- * Weeks start on `weekStart`, where 0 is Monday and 6 is Sunday.
+ * With `cap`, some weeks are shorter, since they're between the ones that OMNY counted.
  */
 export function trends(
   summary: Summary,
   unit: TrendUnit,
-  weekStart = 0,
+  weekStart: WeekStart = 0,
 ): TrendPoint[] {
-  const nameOf = (date: LocalDate) => pointOf(date, unit, weekStart);
+  const covered = coveredDates(summary.periods);
+  const { dates, nameOf } =
+    unit === "week" && weekStart === "cap"
+      ? capWeekCalendar(summary, covered)
+      : calendar(summary.periods, unit, weekStart === "cap" ? 0 : weekStart);
   const group = (trips: readonly Trip[]) =>
     Map.groupBy(trips, ({ time }) => nameOf(dateOf(time)));
   const tripsByName = group(summary.trips);
   const ridesByName = group(summary.rides);
-  const covered = coveredDates(summary.periods);
   const capped = Map.groupBy(capReachedDates(summary.rides), nameOf);
 
-  return [...Map.groupBy(allDates(summary.periods, nameOf), nameOf)].map(
-    ([name, dates]) => {
-      const trips = tripsByName.get(name) ?? [];
-      const rides = ridesByName.get(name) ?? [];
-      const days = dates.filter((date) => covered.has(date)).length;
-      const rideFare = sum(rides.map((ride) => ride.fare));
-      const countMode = (mode: string) =>
-        rides.filter((ride) => ride.mode === mode).length;
-      return {
-        name,
-        days,
-        isPartial: days < dates.length,
-        trips: trips.length,
-        rides: rides.length,
-        subwayRides: countMode("Subway"),
-        busRides: countMode("Bus"),
-        transfers: trips.filter(isTransfer).length,
-        totalFare: sum(trips.map((trip) => trip.fare)),
-        rideFare,
-        fareCapSaved: uncappedFareOf(rides) - rideFare,
-        weeksCapped: capped.get(name)?.length ?? 0,
-      };
-    },
-  );
+  return [...Map.groupBy(dates, nameOf)].map(([name, dates]) => {
+    const trips = tripsByName.get(name) ?? [];
+    const rides = ridesByName.get(name) ?? [];
+    const days = dates.filter((date) => covered.has(date)).length;
+    const rideFare = sum(rides.map((ride) => ride.fare));
+    const countMode = (mode: string) =>
+      rides.filter((ride) => ride.mode === mode).length;
+    return {
+      name,
+      days,
+      isPartial: days < dates.length,
+      trips: trips.length,
+      rides: rides.length,
+      subwayRides: countMode("Subway"),
+      busRides: countMode("Bus"),
+      transfers: trips.filter(isTransfer).length,
+      totalFare: sum(trips.map((trip) => trip.fare)),
+      rideFare,
+      fareCapSaved: uncappedFareOf(rides) - rideFare,
+      weeksCapped: capped.get(name)?.length ?? 0,
+    };
+  });
 }

@@ -278,7 +278,7 @@ test("weeks can be graphed, starting on any day", async () => {
   await clickButton("Try it with made-up data");
   await waitForText("Over time");
   // It's the default.
-  await waitForText("Weeks start on");
+  await waitForText("Weeks:");
   const last = () =>
     view.evaluate<string>(
       "document.querySelector('.column[tabindex=\"0\"]').getAttribute('aria-label')",
@@ -291,6 +291,14 @@ test("weeks can be graphed, starting on any day", async () => {
   })()`);
   await waitFor("location.hash === '#week=sunday'");
   expect(await last()).toStartWith("Nov 29, 2026, ");
+  await view.evaluate(`(() => {
+    const day = document.querySelector(".day-choice");
+    day.value = "cap";
+    day.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await waitFor("location.hash === '#week=omny'");
+  expect(await pageText()).toContain("the weeks that OMNY counted");
+  expect(await last()).toMatch(/^(Nov|Dec) \d\d, 2026, /);
   await view.evaluate(
     "document.querySelectorAll('details').forEach((details) => { details.open = true; })",
   );

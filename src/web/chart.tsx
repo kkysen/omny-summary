@@ -29,12 +29,17 @@ function hasMonths(slot: number, unit: TrendUnit): boolean {
 /** Enough for a label like `2026`. */
 const MIN_YEAR_WIDTH = 36;
 
+/** If it has less than usual, why. */
 function coverage({ days, isPartial }: TrendPoint, unit: TrendUnit): string {
   if (days === 0) {
-    return "No data";
+    return "";
   }
-  return isPartial
-    ? `Only ${formatCount(days)} ${days === 1 ? "day" : "days"} of the ${unit}`
+  const length = `${formatCount(days)} ${days === 1 ? "day" : "days"}`;
+  if (isPartial) {
+    return `Only ${length} of the ${unit}`;
+  }
+  return unit === "week" && days < 7
+    ? `Only ${length}, between OMNY's weeks`
     : "";
 }
 
@@ -151,6 +156,7 @@ export function Chart({ measure, unit, points }: ChartProps) {
   }
 
   const activePoint = active === null ? undefined : points[active];
+  const activeCoverage = activePoint ? coverage(activePoint, unit) : "";
   return (
     <figure class="chart">
       <figcaption>{measure.name}</figcaption>
@@ -201,10 +207,10 @@ export function Chart({ measure, unit, points }: ChartProps) {
                   aria-label={[
                     pointName(point),
                     textOf(point),
-                    ...(point.isPartial && point.days > 0
-                      ? [coverage(point, unit)]
-                      : []),
-                  ].join(", ")}
+                    coverage(point, unit),
+                  ]
+                    .filter((part) => part !== "")
+                    .join(", ")}
                   tabIndex={i === Math.min(tabStop, points.length - 1) ? 0 : -1}
                   onFocus={() => {
                     setActive(i);
@@ -257,9 +263,7 @@ export function Chart({ measure, unit, points }: ChartProps) {
           >
             <strong>{textOf(activePoint)}</strong>
             <span>{pointName(activePoint)}</span>
-            {activePoint.isPartial && activePoint.days > 0 && (
-              <span>{coverage(activePoint, unit)}</span>
-            )}
+            {activeCoverage !== "" && <span>{activeCoverage}</span>}
           </div>
         )}
       </div>

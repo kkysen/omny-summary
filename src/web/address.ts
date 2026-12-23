@@ -1,4 +1,5 @@
 import { COMPARED_CAPS, type FareCap } from "../core/fare-cap.ts";
+import type { WeekStart } from "../core/trends.ts";
 import { fareCapText, parseFareCap } from "../display/fare-cap-text.ts";
 import { WEEKDAY_NAMES } from "../display/format.ts";
 
@@ -14,8 +15,8 @@ export interface Address {
   readonly year: number | null;
   /** The hour that a day starts at for the busiest one. */
   readonly dayStart: number;
-  /** The day that weeks start on in the graphs, where 0 is Monday. */
-  readonly weekStart: number;
+  /** The day that weeks start on in the graphs. */
+  readonly weekStart: WeekStart;
   readonly caps: readonly FareCap[];
   /** How many more rides to estimate, in percent. */
   readonly rideChange: number;
@@ -27,6 +28,9 @@ export const MIN_RIDE_CHANGE = -90;
 export const MAX_RIDE_CHANGE = 100;
 /** More would only make the page slow. */
 const MAX_CAPS = 20;
+
+/** What the address has for the weeks that OMNY counted for the cap. */
+const OMNY_WEEKS = "omny";
 
 const DEFAULT: Address = {
   page: "summary",
@@ -61,7 +65,12 @@ export function formatAddress({
     params.set("day", String(dayStart));
   }
   if (weekStart !== DEFAULT.weekStart) {
-    params.set("week", (WEEKDAY_NAMES[weekStart] ?? "").toLowerCase());
+    params.set(
+      "week",
+      weekStart === "cap"
+        ? OMNY_WEEKS
+        : (WEEKDAY_NAMES[weekStart] ?? "").toLowerCase(),
+    );
   }
   const texts = capTexts(caps);
   if (texts.join() !== capTexts(DEFAULT.caps).join()) {
@@ -75,6 +84,14 @@ export function formatAddress({
   return params.toString();
 }
 
+function parseWeekStart(text: string | null): WeekStart {
+  if (text === OMNY_WEEKS) {
+    return "cap";
+  }
+  const day = WEEKDAY_NAMES.findIndex((name) => name.toLowerCase() === text);
+  return day === -1 ? DEFAULT.weekStart : day;
+}
+
 /** Anything that isn't right is left out, since people can change links by hand. */
 export function parseAddress(hash: string): Address {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
@@ -85,16 +102,13 @@ export function parseAddress(hash: string): Address {
     rideChange <= MAX_RIDE_CHANGE;
   const year = params.get("year") ?? "";
   const dayStart = params.get("day") ?? "";
-  const weekStart = WEEKDAY_NAMES.findIndex(
-    (name) => name.toLowerCase() === params.get("week"),
-  );
   return {
     page: params.get("page") === "wrapped" ? "wrapped" : "summary",
     year: /^20\d\d$/.test(year) ? Number(year) : DEFAULT.year,
     dayStart: /^(1?\d|2[0-3])$/.test(dayStart)
       ? Number(dayStart)
       : DEFAULT.dayStart,
-    weekStart: weekStart === -1 ? DEFAULT.weekStart : weekStart,
+    weekStart: parseWeekStart(params.get("week")),
     caps: params.has("cap")
       ? params
           .getAll("cap")
