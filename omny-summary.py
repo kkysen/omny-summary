@@ -9,7 +9,7 @@
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from pathlib import Path
 import re
@@ -49,6 +49,7 @@ def percent(fraction: Decimal, total: Decimal) -> Decimal:
 @dataclass
 class FareCapResult:
     cap: "FareCap"
+    fares: list[Decimal]
     uncapped_fare: Decimal
     capped_fare: Decimal
     caps_hit: int
@@ -68,29 +69,21 @@ class FareCapResult:
         return self.days // self.cap.days
 
     def __str__(self) -> str:
-        return f"${self.uncapped_fare} capped to ${self.capped_fare} (${self.fare_saved()} saved, {self.fare_saved_percent()}%, ${self.fare_per_ride()}/ride) with {self.caps_hit}/{self.max_fare_caps()} caps using a fare of ${self.cap.fare} and cap of ${self.cap.cap} per {self.cap.days} days"
+        fares = " then ".join(f"${fare}" for fare in self.fares)
+        return f"${self.uncapped_fare} capped to ${self.capped_fare} (${self.fare_saved()} saved, {self.fare_saved_percent()}%, ${self.fare_per_ride()}/ride) with {self.caps_hit}/{self.max_fare_caps()} caps using a fare of {fares} and cap of ${self.cap.cap} per {self.cap.days} days"
 
 
 @dataclass(init=False)
 class FareCap:
     days: int
     cap: Decimal
-    fare: Decimal
-    trips: int
-    last_fare: Decimal
+    fare: Decimal | None
+    """If `None`, the fare on each ride's date."""
 
-    def __init__(self, days: int, cap: int, fare: Decimal = Decimal("2.90")):
+    def __init__(self, days: int, cap: int, fare: Decimal | None = None):
         self.days = days
         self.cap = Decimal(cap)
         self.fare = fare
-        self.trips = int((self.cap / self.fare).quantize(Decimal(1), rounding=ROUND_UP))
-        trips_round_down = int(
-            (self.cap / self.fare).quantize(Decimal(1), rounding=ROUND_DOWN)
-        )
-        if trips_round_down == self.trips:
-            self.last_fare = self.fare
-        else:
-            self.last_fare = self.cap - self.fare * trips_round_down
 
     @classmethod
     def parse(cls, repr: str) -> Self:
@@ -106,28 +99,32 @@ class FareCap:
         `rides` are the paid or capped rides (no transfers), oldest first.
         OMNY caps each card separately, so each card is simulated separately.
         """
+        fares: list[Decimal] = []
+        total_uncapped_fare = Decimal(0)
         total_capped_fare = Decimal(0)
         caps_hit = 0
 
         for _, card_rides in rides.groupby("Transit Account #"):
             first: date | None = None
-            trips = 0
+            spent = Decimal(0)
             for time in card_rides["Trip Time"]:
                 day = time.date()
                 if first is None or (day - first).days >= self.days:
                     first = day
-                    trips = 1
-                else:
-                    trips += 1
-                if trips < self.trips:
-                    total_capped_fare += self.fare
-                elif trips == self.trips:
-                    total_capped_fare += self.last_fare
+                    spent = Decimal(0)
+                fare = self.fare or fare_on(day)
+                capped_fare = min(fare, self.cap - spent)
+                spent += capped_fare
+                fares.append(fare)
+                total_uncapped_fare += fare
+                total_capped_fare += capped_fare
+                if capped_fare > 0 and spent == self.cap:
                     caps_hit += 1
 
         return FareCapResult(
             cap=self,
-            uncapped_fare=self.fare * len(rides),
+            fares=sorted(set(fares)),
+            uncapped_fare=total_uncapped_fare,
             capped_fare=total_capped_fare,
             caps_hit=caps_hit,
             rides=len(rides),
@@ -292,7 +289,8 @@ def main(
     ),
     future_card: bool = False,
     fare_cap: list[str] = Option(
-        default=[], help="custom fare cap in the format $123/45 days"
+        default=[],
+        help="custom fare cap in the format $123/45 days, using the fare on each trip's date",
     ),
 ):
     dfs = [read_trip_history(path) for path in trip_history_paths]
