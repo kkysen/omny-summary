@@ -89,20 +89,20 @@ A straight port, with no new features, so any difference is a bug.
 Use what Bun has built in for as much as possible, and add a package only when Bun can't do the job.
 Bun 1.5 has:
 
-| For                  | Use                                                         |
-| -------------------- | ----------------------------------------------------------- |
-| Type checking        | `bun check`                                                 |
-| Linting              | `bun lint`, with `--type-aware`                             |
-| Formatting           | `bun fmt`                                                   |
-| Tests                | `bun test`, with `--coverage`                               |
-| Running from source  | `bun run`                                                   |
-| A standalone CLI     | `bun compile`, which compiles ahead of time to machine code |
-| Building the website | `bun build`, with `--target=browser`                        |
+| For                                | Use                                                         |
+| ---------------------------------- | ----------------------------------------------------------- |
+| Type checking                      | `bun check`                                                 |
+| Linting                            | `bun lint`, with `--type-aware`                             |
+| Formatting                         | `bun fmt`                                                   |
+| Tests                              | `bun test`, with `--coverage`                               |
+| Running from source                | `bun run`                                                   |
+| A standalone CLI, only if worth it | `bun compile`, which compiles ahead of time to machine code |
+| Building the website               | `bun build`, with `--target=browser`                        |
 
-- `bun compile` is experimental, so the CLI also has to run from source.
-  Run the tests' sample exports through the compiled CLI too, and compare the output.
-  If it doesn't work, use `bun build --compile` without `--aot`.
-- `bun check --aot --explain` lists code that would compile to a slow path.
+- Run the CLI from source by default.
+  Time it against `bun compile` once the port works, and compile only if that's noticeably faster for us.
+  It's experimental, so if we use it, check that its output matches running from source.
+- If we distribute the CLI later, reconsider compiling it then, so people don't need Bun installed.
 - Pin the Bun version, so these work the same locally and on GitHub Actions.
 
 **Tests**
