@@ -150,6 +150,28 @@ def read_trip_history(path: Path) -> DataFrame:
     return df
 
 
+def count_weeks_capped(rides: DataFrame) -> int:
+    """
+    Count the weeks that hit the weekly cap, per card.
+    Each is a run of reduced fares, starting with a partial or free one.
+    There can be more than one partial fare in a run,
+    as when the cap rose from $34 to $35 in the middle of a week.
+    """
+    weeks = 0
+    for _, card_rides in rides.groupby("Transit Account #"):
+        run_start: date | None = None
+        for time, fare, full_fare in zip(
+            card_rides["Trip Time"], card_rides["Fare"], card_rides["Full Fare"]
+        ):
+            day = time.date()
+            if fare >= full_fare:
+                run_start = None
+            elif run_start is None or (day - run_start).days >= 7:
+                run_start = day
+                weeks += 1
+    return weeks
+
+
 def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap]):
     df = df.sort_values("Trip Time", kind="stable", ignore_index=True)
 
@@ -193,7 +215,7 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
     total_nyct_fare = sum(rides["Fare"], Decimal(0))
     fare_saved = sum(rides["Full Fare"], Decimal(0)) - total_nyct_fare
     uncapped_fare = total_fare + fare_saved
-    weeks_capped = fare_amount[f"${weekly_cap.last_fare}"]
+    weeks_capped = count_weeks_capped(rides)
     fare_per_ride = total_nyct_fare / len(rides)
     print(f"    Total Fare: ${total_fare}")
     print(f"  Weeks Capped: {weeks_capped}")
