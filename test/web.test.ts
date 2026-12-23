@@ -305,6 +305,90 @@ test("weeks can be graphed, starting on any day", async () => {
   expect(await pageText()).toContain("Each week of the cap");
 });
 
+test("the graphs zoom in and move together", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Over time");
+  const counts = () =>
+    view.evaluate<number[]>(
+      "[...document.querySelectorAll('.chart svg')].map((svg) => svg.querySelectorAll('.column').length)",
+    );
+  const names = () =>
+    view.evaluate<string[]>(
+      "[...document.querySelector('.chart').querySelectorAll('.column')].map((column) => column.getAttribute('aria-label').split(', ').slice(0, 2).join(', '))",
+    );
+  const [all = 0] = await counts();
+  expect(all).toBeGreaterThan(100);
+  const lastName = (await names()).at(-1);
+
+  await clickButton("+");
+  await waitForText("Drag a graph to move.");
+  const [fewer = 0, ...others] = await counts();
+  expect(fewer).toBe(Math.round(all / 1.6));
+  expect(new Set(others)).toEqual(new Set([fewer]));
+  // It stays at the newest ones.
+  expect((await names()).at(-1)).toBe(lastName);
+
+  // The page doesn't zoom too.
+  const isPrevented = await view.evaluate<boolean>(`(() => {
+    const svg = document.querySelector(".chart svg");
+    const { left, width } = svg.getBoundingClientRect();
+    return !svg.dispatchEvent(new WheelEvent("wheel", {
+      ctrlKey: true, deltaY: -100, clientX: left + width / 2, bubbles: true, cancelable: true,
+    }));
+  })()`);
+  expect(isPrevented).toBe(true);
+  await waitFor(
+    `document.querySelectorAll("section > .charts > .chart:first-child .column").length < ${fewer}`,
+  );
+  expect((await names()).at(-1)).not.toBe(lastName);
+
+  // The arrow keys go past the edge.
+  const [firstName = ""] = await names();
+  await view.evaluate("document.querySelector('.chart .column').focus()");
+  await view.press("ArrowLeft");
+  await waitFor(
+    `!document.activeElement.getAttribute("aria-label").startsWith(${JSON.stringify(firstName)})`,
+  );
+  expect((await names())[0]).toBe(
+    (await activeLabel())?.split(", ").slice(0, 2).join(", "),
+  );
+  await view.press("End");
+  await waitFor(
+    `document.activeElement.getAttribute("aria-label").startsWith(${JSON.stringify(lastName)})`,
+  );
+
+  // Dragging moves to earlier ones.
+  await view.evaluate("document.activeElement.blur()");
+  const { x, y } = await view.evaluate<{ x: number; y: number }>(`(() => {
+    const svg = document.querySelector(".chart svg");
+    svg.scrollIntoView({ block: "center" });
+    const { left, top, width, height } = svg.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  })()`);
+  const mouse = (type: string, x: number, buttons: number) =>
+    view.cdp("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y,
+      buttons,
+      button: type === "mouseMoved" ? "none" : "left",
+      clickCount: type === "mouseMoved" ? 0 : 1,
+    });
+  await mouse("mousePressed", x, 1);
+  await mouse("mouseMoved", x + 100, 1);
+  await mouse("mouseMoved", x + 200, 1);
+  await mouse("mouseReleased", x + 200, 0);
+  await waitFor(
+    `![...document.querySelectorAll("section > .charts > .chart:first-child .column")].at(-1).getAttribute("aria-label").startsWith(${JSON.stringify(lastName)})`,
+  );
+
+  await clickButton("Show all");
+  await waitFor(
+    `document.querySelectorAll("section > .charts > .chart:first-child .column").length === ${all}`,
+  );
+});
+
 test("cards can be left out, which is remembered with the files", async () => {
   const rows = [
     { time: "2025-03-04 08:00:00", fare: 290, card: "MINE-1111" },

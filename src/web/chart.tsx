@@ -4,6 +4,15 @@ import type { TrendPoint, TrendUnit } from "../core/trends.ts";
 import { formatCount, MONTHS } from "../display/format.ts";
 import { type Measure, pointName } from "../display/measures.ts";
 import { niceTicks, tickLabels } from "./scale.ts";
+import {
+  isFull,
+  MIN_COLUMNS,
+  pan,
+  reveal,
+  type View,
+  wholeColumns,
+  zoom,
+} from "./zoom.ts";
 
 const TOP = 10;
 const BASELINE = 160;
@@ -28,6 +37,13 @@ function hasMonths(slot: number, unit: TrendUnit): boolean {
 
 /** Enough for a label like `2026`. */
 const MIN_YEAR_WIDTH = 36;
+
+/** How far a drag has to go before it's not a tap. */
+const MIN_DRAG = 5;
+/** The closest that 2 fingers count as, so that they can't zoom by a huge amount. */
+const MIN_PINCH = 20;
+/** The most of one step of a wheel to use, since a mouse's are much bigger than a trackpad's. */
+const MAX_WHEEL_STEP = 30;
 
 /** If it has less than usual, why. */
 function coverage({ days, isPartial }: TrendPoint, unit: TrendUnit): string {
@@ -76,18 +92,34 @@ interface ChartProps {
   readonly measure: Measure;
   readonly unit: TrendUnit;
   readonly points: readonly TrendPoint[];
+  /** The columns to show. */
+  readonly view: View;
+  readonly onView: (change: (view: View) => View) => void;
 }
 
 /**
  * A column for each year, month, or week.
  * Pointing at one, tapping it, or moving to it with the arrow keys shows its exact number.
+ * Pinching, or scrolling with Ctrl held, zooms in, and then dragging moves it.
  */
-export function Chart({ measure, unit, points }: ChartProps) {
+export function Chart({ measure, unit, points, view, onView }: ChartProps) {
   const { ref, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
   /** The only column that Tab goes to. The arrow keys go to the others. */
   const [tabStop, setTabStop] = useState(points.length - 1);
   const columns = useRef<(SVGGElement | null)[]>([]);
+  /** A column to focus once it's shown. */
+  const nextFocus = useRef<number | null>(null);
+  /** Where each finger or pressed mouse button was last used. */
+  const pressed = useRef(new Map<number, number>());
+  const isDragging = useRef(false);
+
+  useLayoutEffect(() => {
+    if (nextFocus.current !== null) {
+      columns.current[nextFocus.current]?.focus();
+      nextFocus.current = null;
+    }
+  });
 
   useEffect(() => {
     if (active === null) {
@@ -112,22 +144,123 @@ export function Chart({ measure, unit, points }: ChartProps) {
   const ticks = niceTicks(Math.max(0, ...values.map((value) => value ?? 0)));
   const labels = tickLabels(ticks, measure.unit);
   const top = ticks.at(-1) ?? 1;
-  const slot = Math.max(0, width - LEFT - RIGHT) / points.length;
+  const count = points.length;
+  const shown = wholeColumns(view, count);
+  const isZoomed = !isFull(view, count);
+  const canZoom = count > MIN_COLUMNS;
+  const plotWidth = Math.max(1, width - LEFT - RIGHT);
+  const slot = plotWidth / (shown.end - shown.start);
   const columnWidth = Math.min(
     MAX_COLUMN_WIDTH,
     Math.max(1, slot - Math.min(2, slot / 3)),
   );
   const yOf = (value: number) => BASELINE - (value / top) * (BASELINE - TOP);
-  const middleOf = (i: number) => LEFT + (i + 0.5) * slot;
+  const middleOf = (i: number) => LEFT + (i - shown.start + 0.5) * slot;
 
   const textOf = (point: TrendPoint) =>
     point.days === 0 ? "No data" : measure.text(point);
 
-  function moveTo(event: PointerEvent) {
-    const box = ref.current?.getBoundingClientRect();
-    if (box && slot > 0) {
-      const i = Math.floor((event.clientX - box.left - LEFT) / slot);
-      setActive(Math.min(points.length - 1, Math.max(0, i)));
+  /** How far across the columns, from 0 to 1. */
+  function shareAt(clientX: number): number {
+    const left = ref.current?.getBoundingClientRect().left ?? 0;
+    return Math.min(1, Math.max(0, (clientX - left - LEFT) / plotWidth));
+  }
+
+  function pointAt(clientX: number): void {
+    const { start, end } = shown;
+    const i = start + Math.floor(shareAt(clientX) * (end - start));
+    setActive(Math.min(end - 1, i));
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    pressed.current.set(event.pointerId, event.clientX);
+    if (
+      event.pointerType !== "mouse" &&
+      event.currentTarget instanceof Element
+    ) {
+      // The column under a finger can go away while it moves.
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    if (pressed.current.size === 1) {
+      pointAt(event.clientX);
+    } else {
+      setActive(null);
+    }
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    const { pointerId, clientX } = event;
+    if (event.pointerType === "mouse" && event.buttons === 0) {
+      // It can be let go outside of the graph.
+      release(event);
+    }
+    const before = pressed.current.get(pointerId);
+    if (before === undefined) {
+      pointAt(clientX);
+      return;
+    }
+    const other = [...pressed.current].find(([id]) => id !== pointerId)?.[1];
+    if (other !== undefined) {
+      pressed.current.set(pointerId, clientX);
+      isDragging.current = true;
+      if (canZoom) {
+        const spread = (x: number) => Math.max(MIN_PINCH, Math.abs(x - other));
+        const factor = spread(clientX) / spread(before);
+        const at = shareAt((before + other) / 2);
+        const moved = (clientX - before) / 2 / plotWidth;
+        onView((view) => {
+          const zoomed = zoom(view, count, factor, at);
+          return pan(zoomed, count, -moved * (zoomed.end - zoomed.start));
+        });
+      }
+      return;
+    }
+    if (!isZoomed) {
+      // The finger left after a pinch isn't pointing at anything.
+      if (!isDragging.current) {
+        pointAt(clientX);
+      }
+      return;
+    }
+    if (!isDragging.current && Math.abs(clientX - before) < MIN_DRAG) {
+      return;
+    }
+    if (!isDragging.current) {
+      isDragging.current = true;
+      if (event.currentTarget instanceof Element) {
+        event.currentTarget.setPointerCapture(pointerId);
+      }
+    }
+    setActive(null);
+    pressed.current.set(pointerId, clientX);
+    onView((view) => pan(view, count, (before - clientX) / slot));
+  }
+
+  function release({ pointerId }: PointerEvent) {
+    pressed.current.delete(pointerId);
+    if (pressed.current.size === 0) {
+      isDragging.current = false;
+    }
+  }
+
+  function onWheel(event: WheelEvent) {
+    // Firefox can give lines instead of pixels.
+    const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+    const isSideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    // Browsers say that Ctrl is held for a pinch on a trackpad.
+    if (canZoom && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      const step = Math.min(
+        MAX_WHEEL_STEP,
+        Math.max(-MAX_WHEEL_STEP, event.deltaY * scale),
+      );
+      const at = shareAt(event.clientX);
+      setActive(null);
+      onView((view) => zoom(view, count, Math.exp(-step / 100), at));
+    } else if (isZoomed && isSideways) {
+      event.preventDefault();
+      setActive(null);
+      onView((view) => pan(view, count, (event.deltaX * scale) / slot));
     }
   }
 
@@ -149,26 +282,37 @@ export function Chart({ measure, unit, points }: ChartProps) {
       !event.metaKey
     ) {
       event.preventDefault();
-      columns.current[
-        Math.min(points.length - 1, Math.max(0, target))
-      ]?.focus();
+      const i = Math.min(count - 1, Math.max(0, target));
+      if (i >= shown.start && i < shown.end) {
+        columns.current[i]?.focus();
+      } else {
+        nextFocus.current = i;
+        onView(() => reveal(shown, count, i));
+      }
     }
   }
 
-  const activePoint = active === null ? undefined : points[active];
+  const tabTarget = Math.min(shown.end - 1, Math.max(shown.start, tabStop));
+  const activePoint =
+    active === null || active < shown.start || active >= shown.end
+      ? undefined
+      : points[active];
   const activeCoverage = activePoint ? coverage(activePoint, unit) : "";
   return (
     <figure class="chart">
       <figcaption>{measure.name}</figcaption>
-      <div class="plot" ref={ref}>
+      <div class={isZoomed ? "plot zoomed" : "plot"} ref={ref}>
         {width > 0 && (
           <svg
             width={width}
             height={BASELINE + (hasMonths(slot, unit) ? 40 : 24)}
             role="group"
             aria-label={`${measure.name} by ${unit}. Use the arrow keys to move between them.`}
-            onPointerMove={moveTo}
-            onPointerDown={moveTo}
+            onPointerMove={onPointerMove}
+            onPointerDown={onPointerDown}
+            onPointerUp={release}
+            onPointerCancel={release}
+            onWheel={onWheel}
             onPointerLeave={(event) => {
               // A finger leaves as soon as it's lifted, but the number should stay.
               if (event.pointerType === "mouse") {
@@ -193,9 +337,10 @@ export function Chart({ measure, unit, points }: ChartProps) {
                 </text>
               </g>
             ))}
-            {points.map((point, i) => {
+            {points.slice(shown.start, shown.end).map((point, n) => {
+              const i = shown.start + n;
               const value = values[i] ?? 0;
-              const x = LEFT + i * slot;
+              const x = LEFT + n * slot;
               return (
                 <g
                   key={point.name}
@@ -211,7 +356,7 @@ export function Chart({ measure, unit, points }: ChartProps) {
                   ]
                     .filter((part) => part !== "")
                     .join(", ")}
-                  tabIndex={i === Math.min(tabStop, points.length - 1) ? 0 : -1}
+                  tabIndex={i === tabTarget ? 0 : -1}
                   onFocus={() => {
                     setActive(i);
                     setTabStop(i);
@@ -248,7 +393,11 @@ export function Chart({ measure, unit, points }: ChartProps) {
                 </g>
               );
             })}
-            <XLabels points={points} unit={unit} slot={slot} />
+            <XLabels
+              points={points.slice(shown.start, shown.end)}
+              unit={unit}
+              slot={slot}
+            />
           </svg>
         )}
         {active !== null && activePoint && (

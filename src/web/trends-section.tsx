@@ -17,6 +17,14 @@ import {
 import type { Address, ChangeAddress } from "./address.ts";
 import { Chart } from "./chart.tsx";
 import { Table } from "./table.tsx";
+import {
+  fullView,
+  isFull,
+  MIN_COLUMNS,
+  type View,
+  wholeColumns,
+  zoom,
+} from "./zoom.ts";
 
 const UNITS = [
   { unit: "week", name: "By week" },
@@ -65,6 +73,75 @@ function TrendTable({
   );
 }
 
+/** How much each press of a button zooms. */
+const ZOOM_STEP = 1.6;
+
+/** The graphs' zoom, which starts over when `points` change. */
+function useView(
+  points: readonly TrendPoint[],
+): [View, (change: (view: View) => View) => void] {
+  const [zoomed, setZoomed] = useState<{
+    readonly points: readonly TrendPoint[];
+    readonly view: View;
+  } | null>(null);
+  const viewOf = (state: typeof zoomed) =>
+    state?.points === points ? state.view : fullView(points.length);
+  return [
+    viewOf(zoomed),
+    (change) => setZoomed((state) => ({ points, view: change(viewOf(state)) })),
+  ];
+}
+
+function ZoomControls({
+  points,
+  view,
+  onView,
+}: {
+  readonly points: readonly TrendPoint[];
+  readonly view: View;
+  readonly onView: (change: (view: View) => View) => void;
+}) {
+  const count = points.length;
+  const { start, end } = wholeColumns(view, count);
+  const [first, last] = [points[start], points[end - 1]];
+  const isAll = isFull(view, count);
+  const zoomBy = (factor: number) =>
+    // The newest ones are the most useful, so stay there unless it was moved.
+    onView((view) => zoom(view, count, factor, view.end >= count ? 1 : 0.5));
+  return (
+    <div class="zoom">
+      <button
+        type="button"
+        aria-label="Zoom out"
+        disabled={isAll}
+        onClick={() => zoomBy(1 / ZOOM_STEP)}
+      >
+        −
+      </button>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        disabled={view.end - view.start <= MIN_COLUMNS}
+        onClick={() => zoomBy(ZOOM_STEP)}
+      >
+        +
+      </button>
+      <button
+        type="button"
+        disabled={isAll}
+        onClick={() => onView(() => fullView(count))}
+      >
+        Show all
+      </button>
+      <span class="note">
+        {isAll || !first || !last
+          ? "Or pinch a graph, or scroll on it with Ctrl held."
+          : `${pointName(first)} to ${pointName(last)}. Drag a graph to move.`}
+      </span>
+    </div>
+  );
+}
+
 interface TrendsSectionProps {
   readonly summary: Summary;
   readonly address: Address;
@@ -79,6 +156,7 @@ export function TrendsSection(props: TrendsSectionProps) {
     () => trends(summary, unit, weekStart),
     [summary, unit, weekStart],
   );
+  const [view, changeView] = useView(points);
   const hasPartial = points.some(
     ({ days, isPartial }) => isPartial && days > 0,
   );
@@ -96,6 +174,8 @@ export function TrendsSection(props: TrendsSectionProps) {
         measure={measure}
         unit={unit}
         points={points}
+        view={view}
+        onView={changeView}
       />
     ));
 
@@ -157,6 +237,9 @@ export function TrendsSection(props: TrendsSectionProps) {
           )}
           {hasMissing && `A ${unit} without a line under it has no data.`}
         </p>
+      )}
+      {points.length > MIN_COLUMNS && (
+        <ZoomControls points={points} view={view} onView={changeView} />
       )}
       <div class="charts">{charts(true)}</div>
       <details>

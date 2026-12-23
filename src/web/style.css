@@ -130,6 +130,13 @@ button:hover,
   background: var(--hover);
 }
 
+button:disabled {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: default;
+}
+
 button.remove {
   min-height: 28px;
   padding: 1px 10px;
@@ -335,6 +342,28 @@ td.bar {
   display: block;
   /* A finger can move along the columns, and still scroll the page. */
   touch-action: pan-y;
+}
+
+/* Only the graph moves, not the text in it. */
+.plot.zoomed svg {
+  cursor: grab;
+  user-select: none;
+}
+
+.plot.zoomed svg:active {
+  cursor: grabbing;
+}
+
+.zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.zoom button {
+  min-width: 40px;
 }
 
 .chart text {
