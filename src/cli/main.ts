@@ -7,6 +7,7 @@ import { InputError, UsageError } from "./errors.ts";
 import { folderCommand } from "./folder.ts";
 import { importCommand } from "./import.ts";
 import type { Output } from "./layout.ts";
+import { statusCommand } from "./status.ts";
 import { summaryCommand } from "./summary.ts";
 
 const USAGE = `\
@@ -17,6 +18,7 @@ Commands:
                       or from the folder your exports are kept in.
   import <files...>   Copy exports into that folder, named by their dates.
                       The originals aren't changed.
+  status              Show what the exports in the folder cover, and any gaps.
   folder [path]       Show the folder, or use another one from now on.
 
 Files are exports from omny.info: zips, .csvs, or a mix.
@@ -45,6 +47,7 @@ Colors and bars are only used in a terminal. Set $NO_COLOR to turn colors off th
 const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["summary", summaryCommand],
   ["import", importCommand],
+  ["status", statusCommand],
   ["folder", folderCommand],
 ]);
 

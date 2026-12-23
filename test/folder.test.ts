@@ -133,6 +133,22 @@ test("bad files don't stop the others", async () => {
   expect(await readdir(defaultFolder())).toEqual([JANUARY_NAME]);
 });
 
+test("status shows gaps, and files that others cover", async () => {
+  expect((await omny("status")).stdout).toStartWith("No exports in ");
+  await omny("import", "january.zip", "one-day.csv", "april.csv");
+  const { stdout, exitCode } = await omny("status");
+  expect(exitCode).toBe(0);
+  expect(stdout).toContain("trip_history 2025-01-20 to 2025-01-20.csv*");
+  expect(stdout).not.toContain(`${JANUARY_NAME}*`);
+  expect(stdout).toMatch(/Trips +3\n/);
+  expect(stdout).toMatch(
+    /Missing +Feb 01, 2025 12:00 AM to Apr 01, 2025 {2}9:00 AM\n/,
+  );
+  expect(stdout).toMatch(
+    /Up to date as of +Apr 01, 2025 {2}9:00 AM, [\d,]+ days ago\n/,
+  );
+});
+
 test("summary uses the folder without files", async () => {
   const empty = await omny("summary");
   expect(empty.stderr).toContain(

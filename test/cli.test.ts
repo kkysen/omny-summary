@@ -149,6 +149,7 @@ test.each([
   [[], "missing a command"],
   [["wrapped"], "unknown command: wrapped"],
   [["import"], "missing files to import"],
+  [["status", "new.zip"], "omny status doesn't take files"],
   [["folder", "a", "b"], "omny folder takes only one folder"],
   [["summary", "new.zip", "--folder", "x"], "--folder can't be used with"],
   [["import", "new.zip", "--json"], "--json"],

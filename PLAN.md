@@ -15,7 +15,6 @@ This has only what's left: remove a stage once it's done.
 
 | Stage | What                                                                    | Done when                                                            |
 | ----- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 3     | [Organize the exports](#3-organize-the-exports)                         | One folder holds the whole history, and adding a file is one command |
 | 4     | [Download everything from the CLI](#4-download-everything-from-the-cli) | One command gets the whole history, and can resume after a failure   |
 | 5     | [Website](#5-website)                                                   | Dropping in files on GitHub Pages shows the summary                  |
 | 6     | [Download help on the website](#6-download-help-on-the-website)         | The site gives the links needed, and tracks which files have arrived |
@@ -77,22 +76,12 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - Use what Bun has built in for as much as possible, and add a package only when Bun can't do the job.
 - Run the CLI from source.
   Compiling it isn't noticeably faster, but reconsider it if we distribute the CLI, so people don't need Bun installed.
+- The original exports are the source of truth, kept in one folder. Anything combined from them can be rebuilt.
+  Never delete one without asking.
 - The repo is public, so **never commit real exports**.
   Tests use made-up trips, which can be based on real ones:
   keep the patterns that matter, such as a week's order of rides and fares,
   but change the dates and times, and make up the card and reference numbers.
-
-## 3. Organize the exports
-
-- Keep every export in one folder, named by its first and last trips:
-  `trip_history 2024-08-19 to 2025-08-13.zip`.
-- Default to a standard data folder, with a setting to use another, such as one in OneDrive.
-- `omny import <files>` checks each file and copies it in under the right name.
-  It never changes or deletes the originals, and skips ones already there.
-- `omny status` lists what the exports cover, any gaps, and how old the newest one is.
-- With no files given, `omny summary` uses that folder.
-- Keep the original zips as the source of truth. Anything combined from them can be rebuilt.
-- Pointing out exports that others fully cover is fine, but never delete one without asking.
 
 ## 4. Download everything from the CLI
 
