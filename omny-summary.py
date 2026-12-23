@@ -10,6 +10,7 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
+from itertools import pairwise
 from pathlib import Path
 import re
 from typing import Self
@@ -18,7 +19,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 from pandas import DataFrame, Timestamp
 import typer
-from typer import Option
+from typer import Argument, Option
 
 
 # The base fare from each date on, newest first.
@@ -135,12 +136,14 @@ class FareCap:
 
 
 def read_trip_history(path: Path) -> DataFrame:
+    # Card and reference numbers are identifiers, not numbers.
+    dtype = {"Reference": str, "Transit Account #": str}
     if is_zipfile(path):
         with ZipFile(path) as zip:
             with zip.open("trip_history.csv") as f:
-                df = pd.read_csv(f)
+                df = pd.read_csv(f, dtype=dtype)
     else:
-        df = pd.read_csv(path)
+        df = pd.read_csv(path, dtype=dtype)
 
     # Older exports have UTC times with an offset, newer ones have New York times without one.
     # Convert to the latter.
@@ -150,6 +153,36 @@ def read_trip_history(path: Path) -> DataFrame:
     df["Trip Time"] = times
     df["Fare"] = df["Fare Amount ($)"].str.replace("$", "", regex=False).apply(Decimal)
     return df
+
+
+def combine_trip_histories(dfs: list[DataFrame]) -> DataFrame:
+    """
+    Combine exports that may overlap, oldest trip first.
+    A trip is identified by its card and time.
+    If exports disagree on a trip, the one with the latest trips wins.
+    """
+    dfs = sorted(dfs, key=lambda df: df["Trip Time"].max())
+    df = pd.concat(dfs, ignore_index=True)
+    df = df.drop_duplicates(["Transit Account #", "Trip Time"], keep="last")
+    same_reference = df[df["Reference"].duplicated(keep=False)]
+    if not same_reference.empty:
+        raise ValueError(
+            f"different trips have the same reference:\n{same_reference.to_string()}"
+        )
+    return df.sort_values("Trip Time", kind="stable", ignore_index=True)
+
+
+def covered_periods(dfs: list[DataFrame]) -> list[tuple[Timestamp, Timestamp]]:
+    """The periods the exports cover, from first to last trip, with overlapping ones merged."""
+    periods: list[tuple[Timestamp, Timestamp]] = []
+    for start, end in sorted(
+        (df["Trip Time"].min(), df["Trip Time"].max()) for df in dfs
+    ):
+        if periods and start <= periods[-1][1]:
+            periods[-1] = (periods[-1][0], max(periods[-1][1], end))
+        else:
+            periods.append((start, end))
+    return periods
 
 
 def count_weeks_capped(rides: DataFrame) -> int:
@@ -174,23 +207,28 @@ def count_weeks_capped(rides: DataFrame) -> int:
     return weeks
 
 
-def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap]):
-    df = df.sort_values("Trip Time", kind="stable", ignore_index=True)
+def omny_summary(
+    dfs: list[DataFrame], future_card: bool, other_fare_caps: list[FareCap]
+):
+    df = combine_trip_histories(dfs)
 
     weekly_cap = FareCap(days=7, cap=34, fare=Decimal("2.90"))
     monthly_cap = FareCap(days=30, cap=132, fare=Decimal("2.90"))
     new_weekly_cap = FareCap(days=7, cap=35, fare=Decimal("3.00"))
 
-    first_trip_time: Timestamp = df["Trip Time"].iloc[0]
-    last_trip_time: Timestamp = df["Trip Time"].iloc[-1]
-    total_days = (last_trip_time - first_trip_time).round("1D").days
+    periods = covered_periods(dfs)
+    total_days = sum((end - start).round("1D").days for start, end in periods)
 
     print(f"{len(df)} trips in {total_days} days")
     print()
 
     time_format = "%m/%d/%Y %I:%M %p"
-    print(f"first: {first_trip_time.strftime(time_format)}")
-    print(f" last: {last_trip_time.strftime(time_format)}")
+    print(f"first: {periods[0][0].strftime(time_format)}")
+    for (_, end), (start, _) in pairwise(periods):
+        print(
+            f"  gap: {end.strftime(time_format)} to {start.strftime(time_format)} (no data)"
+        )
+    print(f" last: {periods[-1][1].strftime(time_format)}")
     print()
 
     # "UNKNOWN" trips are charged the base fare and count toward the weekly cap.
@@ -249,15 +287,17 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
 
 
 def main(
-    trip_history_path: Path,
+    trip_history_paths: list[Path] = Argument(
+        help="`trip_history.zip`s or `.csv`s from omny.info, which may overlap"
+    ),
     future_card: bool = False,
     fare_cap: list[str] = Option(
         default=[], help="custom fare cap in the format $123/45 days"
     ),
 ):
-    df = read_trip_history(trip_history_path)
+    dfs = [read_trip_history(path) for path in trip_history_paths]
     fare_caps = [FareCap.parse(cap) for cap in fare_cap]
-    omny_summary(df, future_card=future_card, other_fare_caps=fare_caps)
+    omny_summary(dfs, future_card=future_card, other_fare_caps=fare_caps)
 
 
 if __name__ == "__main__":
