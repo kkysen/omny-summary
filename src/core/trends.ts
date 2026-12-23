@@ -1,14 +1,20 @@
 import type { Trip } from "./export.ts";
 import { type Cents, sum } from "./money.ts";
 import { isTransfer, type Summary, uncappedFareOf } from "./summary.ts";
-import { addDays, dateOf, type LocalDate, type Period } from "./time.ts";
+import {
+  addDays,
+  dateOf,
+  type LocalDate,
+  type Period,
+  startOfWeek,
+} from "./time.ts";
 import { capReachedDates } from "./weekly-cap.ts";
 
-export type TrendUnit = "year" | "month";
+export type TrendUnit = "year" | "month" | "week";
 
-/** One year or month of a summary. */
+/** One year, month, or week of a summary. */
 export interface TrendPoint {
-  /** `YYYY` or `YYYY-MM`. */
+  /** `YYYY`, `YYYY-MM`, or the week's first day as `YYYY-MM-DD`. */
   readonly name: string;
   /** How many of its days there's data for. With 0, there's no data, not no rides. */
   readonly days: number;
@@ -29,8 +35,17 @@ export interface TrendPoint {
   readonly weeksCapped: number;
 }
 
-/** How much of a date to keep for its year or month. */
-const NAME_LENGTH = { year: 4, month: 7 } as const;
+/** The name of the point that `date` is in. */
+function pointOf(date: LocalDate, unit: TrendUnit, weekStart: number): string {
+  switch (unit) {
+    case "year":
+      return date.slice(0, 4);
+    case "month":
+      return date.slice(0, 7);
+    case "week":
+      return startOfWeek(date, weekStart);
+  }
+}
 
 /** Every date there's data for, in order. */
 export function coveredDates(periods: readonly Period[]): Set<LocalDate> {
@@ -44,20 +59,23 @@ export function coveredDates(periods: readonly Period[]): Set<LocalDate> {
   return dates;
 }
 
-/** Each date in every year or month from the first to the last with data. */
-function allDates(periods: readonly Period[], unit: TrendUnit): LocalDate[] {
+/** Each date in every point from the first to the last with data. */
+function allDates(
+  periods: readonly Period[],
+  nameOf: (date: LocalDate) => string,
+): LocalDate[] {
   const first = periods[0];
   const last = periods.at(-1);
   if (!first || !last) {
     return [];
   }
-  const length = NAME_LENGTH[unit];
-  const lastName = last.end.slice(0, length);
-  const start = `${first.start.slice(0, length)}${"-01-01".slice(length - 4)}`;
+  const lastName = nameOf(dateOf(last.end));
+  const firstName = nameOf(dateOf(first.start));
+  const start = `${firstName}${"-01-01".slice(firstName.length - 4)}`;
   const dates: LocalDate[] = [];
   for (
     let date = start as LocalDate;
-    date.slice(0, length) <= lastName;
+    nameOf(date) <= lastName;
     date = addDays(date, 1)
   ) {
     dates.push(date);
@@ -65,17 +83,24 @@ function allDates(periods: readonly Period[], unit: TrendUnit): LocalDate[] {
   return dates;
 }
 
-/** Oldest first, including the years or months in between that have no data. */
-export function trends(summary: Summary, unit: TrendUnit): TrendPoint[] {
-  const nameOf = (date: string) => date.slice(0, NAME_LENGTH[unit]);
+/**
+ * Oldest first, including the ones in between that have no data.
+ * Weeks start on `weekStart`, where 0 is Monday and 6 is Sunday.
+ */
+export function trends(
+  summary: Summary,
+  unit: TrendUnit,
+  weekStart = 0,
+): TrendPoint[] {
+  const nameOf = (date: LocalDate) => pointOf(date, unit, weekStart);
   const group = (trips: readonly Trip[]) =>
-    Map.groupBy(trips, ({ time }) => nameOf(time));
+    Map.groupBy(trips, ({ time }) => nameOf(dateOf(time)));
   const tripsByName = group(summary.trips);
   const ridesByName = group(summary.rides);
   const covered = coveredDates(summary.periods);
   const capped = Map.groupBy(capReachedDates(summary.rides), nameOf);
 
-  return [...Map.groupBy(allDates(summary.periods, unit), nameOf)].map(
+  return [...Map.groupBy(allDates(summary.periods, nameOf), nameOf)].map(
     ([name, dates]) => {
       const trips = tripsByName.get(name) ?? [];
       const rides = ridesByName.get(name) ?? [];

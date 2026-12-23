@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import type { Trip } from "../src/core/export.ts";
 import type { Cents } from "../src/core/money.ts";
-import { capReachedDates, checkWeeklyCaps } from "../src/core/weekly-cap.ts";
+import type { LocalDate, LocalTime } from "../src/core/time.ts";
+import {
+  cappedWeeks,
+  capReachedDates,
+  type CapWeek,
+  capWeeks,
+  checkWeeklyCaps,
+} from "../src/core/weekly-cap.ts";
 import { rides, trip } from "./exports.ts";
 
 function check(
@@ -192,4 +199,60 @@ test("each period between gaps is checked on its own", () => {
   );
   expect(uncheckedRides).toBe(1);
   expect(differences).toEqual([]);
+});
+
+test("every week of the cap, whether or not it was reached", () => {
+  const trips = rides(
+    rideBefore("2025-02-20"),
+    // OMNY left this one out of the week that starts after it.
+    ["2025-03-02 08:00", 290],
+    ...CAPPED_WEEK,
+    ["2025-03-20 08:00", 290],
+  );
+  const period = {
+    start: "2025-02-20 00:00:00" as LocalTime,
+    end: "2025-03-20 08:00:00" as LocalTime,
+  };
+  const week = (
+    first: string,
+    end: string,
+    others: Partial<CapWeek>,
+  ): Partial<CapWeek> => ({
+    first: `${first}:00` as LocalTime,
+    end: end as LocalDate,
+    reached: null,
+    countedFrom: null,
+    isPartial: false,
+    rides: 1,
+    paid: 290,
+    saved: 0,
+    ...others,
+  });
+  const before = week("2025-02-20 08:00", "2025-02-26", {});
+  const uncounted = week("2025-03-02 08:00", "2025-03-08", {
+    countedFrom: "2025-03-03" as LocalDate,
+  });
+  const capped = week("2025-03-03 06:00", "2025-03-09", {
+    reached: "2025-03-04 08:00:00" as LocalTime,
+    rides: 13,
+    freeRides: 1,
+    paid: 3400,
+    saved: 80 + 290,
+  });
+  const last = week("2025-03-20 08:00", "2025-03-26", { isPartial: true });
+  expect(capWeeks(trips, [period])).toMatchObject([
+    before,
+    uncounted,
+    capped,
+    last,
+  ]);
+  // The data can go on after the last ride.
+  const asOf = "2025-04-01 00:00:00" as LocalTime;
+  expect(capWeeks(trips, [period], { asOf }).at(-1)?.isPartial).toBe(false);
+  // A week that's partly in the range is still whole.
+  const day = "2025-03-09" as LocalDate;
+  expect(
+    capWeeks(trips, [period], { range: { from: day, to: day } }),
+  ).toMatchObject([capped]);
+  expect(cappedWeeks(trips, [period])).toMatchObject([capped]);
 });

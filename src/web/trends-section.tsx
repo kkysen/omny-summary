@@ -2,7 +2,7 @@ import { useMemo, useState } from "preact/hooks";
 
 import type { Summary } from "../core/summary.ts";
 import { type TrendPoint, trends, type TrendUnit } from "../core/trends.ts";
-import { formatCount } from "../display/format.ts";
+import { formatCount, WEEKDAY_NAMES } from "../display/format.ts";
 import {
   MEASURES,
   PAID,
@@ -13,13 +13,17 @@ import {
   SAVED,
   WEEKS_CAPPED,
 } from "../display/measures.ts";
+import type { Address, ChangeAddress } from "./address.ts";
 import { Chart } from "./chart.tsx";
 import { Table } from "./table.tsx";
 
 const UNITS = [
+  { unit: "week", name: "By week" },
   { unit: "month", name: "By month" },
   { unit: "year", name: "By year" },
 ] as const;
+
+const HEADERS = { year: "Year", month: "Month", week: "Week of" } as const;
 
 function TrendTable({
   unit,
@@ -31,7 +35,7 @@ function TrendTable({
   // The bars show what's paid, so it's last, next to them.
   const measures = [
     RIDES,
-    { ...PER_WEEK, name: "Per week" },
+    ...(unit === "week" ? [] : [{ ...PER_WEEK, name: "Per week" }]),
     { ...WEEKS_CAPPED, name: "Capped" },
     { ...SAVED, name: "Saved" },
     PER_RIDE,
@@ -39,9 +43,9 @@ function TrendTable({
   ];
   return (
     <Table
-      label={unit === "month" ? "Each month" : "Each year"}
+      label={`Each ${unit}`}
       columns={[
-        { header: unit === "month" ? "Month" : "Year" },
+        { header: HEADERS[unit] },
         { header: "Days", align: "right" },
         ...measures.map(({ name }) => ({
           header: name,
@@ -60,15 +64,31 @@ function TrendTable({
   );
 }
 
-export function TrendsSection({ summary }: { readonly summary: Summary }) {
+interface TrendsSectionProps {
+  readonly summary: Summary;
+  readonly address: Address;
+  readonly onChange: ChangeAddress;
+}
+
+export function TrendsSection(props: TrendsSectionProps) {
+  const { summary, address, onChange } = props;
+  const { weekStart } = address;
   const [unit, setUnit] = useState<TrendUnit>("month");
-  const points = useMemo(() => trends(summary, unit), [summary, unit]);
+  const points = useMemo(
+    () => trends(summary, unit, weekStart),
+    [summary, unit, weekStart],
+  );
   const hasPartial = points.some(
     ({ days, isPartial }) => isPartial && days > 0,
   );
   const hasMissing = points.some(({ days }) => days === 0);
   const charts = (isMain: boolean) =>
-    MEASURES.filter((measure) => measure.isMain === isMain).map((measure) => (
+    MEASURES.filter(
+      (measure) =>
+        measure.isMain === isMain &&
+        // It's the same as the rides.
+        !(unit === "week" && measure === PER_WEEK),
+    ).map((measure) => (
       // Without the unit, a chart would keep its place from the other one.
       <Chart
         key={`${measure.name} ${unit}`}
@@ -97,6 +117,26 @@ export function TrendsSection({ summary }: { readonly summary: Summary }) {
           ))}
         </fieldset>
       </div>
+      {unit === "week" && (
+        <p>
+          <label>
+            Weeks start on{" "}
+            <select
+              class="day-choice"
+              value={weekStart}
+              onChange={({ currentTarget }) =>
+                onChange({ weekStart: Number(currentTarget.value) })
+              }
+            >
+              {WEEKDAY_NAMES.map((name, day) => (
+                <option key={name} value={day}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </p>
+      )}
       {(hasPartial || hasMissing) && (
         <p class="note">
           {hasPartial && (

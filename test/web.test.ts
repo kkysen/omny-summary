@@ -245,6 +245,30 @@ test("fares and caps can be changed, and are in the address", async () => {
   await waitFor("location.hash.includes('rides=-50')");
 });
 
+test("weeks can be graphed, starting on any day", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Over time");
+  await view.evaluate("document.querySelector('[name=unit]').click()");
+  await waitForText("Weeks start on");
+  const last = () =>
+    view.evaluate<string>(
+      "document.querySelector('.column[tabindex=\"0\"]').getAttribute('aria-label')",
+    );
+  expect(await last()).toStartWith("Nov 30, 2026, ");
+  await view.evaluate(`(() => {
+    const day = document.querySelector(".day-choice");
+    day.value = "6";
+    day.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await waitFor("location.hash === '#week=sunday'");
+  expect(await last()).toStartWith("Nov 29, 2026, ");
+  await view.evaluate(
+    "document.querySelectorAll('details').forEach((details) => { details.open = true; })",
+  );
+  expect(await pageText()).toContain("Each week of the cap");
+});
+
 test("cards can be left out, which is remembered with the files", async () => {
   const rows = [
     { time: "2025-03-04 08:00:00", fare: 290, card: "MINE-1111" },

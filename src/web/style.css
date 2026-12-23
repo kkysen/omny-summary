@@ -665,7 +665,8 @@ nav a[aria-current] {
   line-height: 1.2;
 }
 
-.year-choice {
+.year-choice,
+.day-choice {
   width: auto;
 }
 

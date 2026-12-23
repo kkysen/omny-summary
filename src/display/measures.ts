@@ -1,13 +1,15 @@
 import type { TrendPoint } from "../core/trends.ts";
+import type { LocalDate } from "../core/time.ts";
 import {
   formatCount,
+  formatDate,
   formatMoney,
   formatPerRide,
   formatRatio,
   MONTHS,
 } from "./format.ts";
 
-/** Something to graph for each year or month. */
+/** Something to graph for each year, month, or week. */
 export interface Measure {
   readonly name: string;
   /** What `value` is in, with money in cents. */
@@ -80,8 +82,11 @@ export const MEASURES: readonly Measure[] = [
   count("Free transfers", (point) => point.transfers),
 ];
 
-/** `2026` or `Mar 2026`. */
+/** `2026`, `Mar 2026`, or `Mar 02, 2026`. */
 export function pointName({ name }: TrendPoint): string {
-  const [year = "", month] = name.split("-");
+  const [year = "", month, day] = name.split("-");
+  if (day !== undefined) {
+    return formatDate(name as LocalDate);
+  }
   return month === undefined ? year : `${MONTHS[Number(month) - 1]} ${year}`;
 }

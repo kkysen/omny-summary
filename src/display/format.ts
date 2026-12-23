@@ -77,6 +77,21 @@ export function formatHour(hour: number): string {
   return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
 }
 
+export const WEEKDAY_NAMES = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+
+/** For a column of cards. */
+export function cardEnd(card: string): string {
+  return `…${card.slice(-4)}`;
+}
+
 /** Without the whole number, since what's shown can end up in a screenshot. */
 export function cardName(card: string): string {
   return `Card ending in ${card.slice(-4)}`;

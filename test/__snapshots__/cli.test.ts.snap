@@ -108,6 +108,104 @@ Fare caps
 exports[`--json 1`] = `
 {
   "asOf": "2026-01-10 00:00:00",
+  "calendarWeeks": [
+    {
+      "busRides": 0,
+      "days": 1,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2025-12-01",
+      "rideFare": 290,
+      "rides": 1,
+      "subwayRides": 1,
+      "totalFare": 1140,
+      "transfers": 0,
+      "trips": 2,
+      "weeksCapped": 0,
+    },
+    {
+      "busRides": 0,
+      "days": 0,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2025-12-08",
+      "rideFare": 0,
+      "rides": 0,
+      "subwayRides": 0,
+      "totalFare": 0,
+      "transfers": 0,
+      "trips": 0,
+      "weeksCapped": 0,
+    },
+    {
+      "busRides": 0,
+      "days": 0,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2025-12-15",
+      "rideFare": 0,
+      "rides": 0,
+      "subwayRides": 0,
+      "totalFare": 0,
+      "transfers": 0,
+      "trips": 0,
+      "weeksCapped": 0,
+    },
+    {
+      "busRides": 0,
+      "days": 0,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2025-12-22",
+      "rideFare": 0,
+      "rides": 0,
+      "subwayRides": 0,
+      "totalFare": 0,
+      "transfers": 0,
+      "trips": 0,
+      "weeksCapped": 0,
+    },
+    {
+      "busRides": 1,
+      "days": 4,
+      "fareCapSaved": 0,
+      "isPartial": true,
+      "name": "2025-12-29",
+      "rideFare": 590,
+      "rides": 2,
+      "subwayRides": 1,
+      "totalFare": 590,
+      "transfers": 0,
+      "trips": 2,
+      "weeksCapped": 0,
+    },
+  ],
+  "capWeeks": [
+    {
+      "card": 1,
+      "countedFrom": null,
+      "end": "2025-12-07",
+      "first": "2025-12-01 14:00:00",
+      "freeRides": 0,
+      "isPartial": true,
+      "paid": 290,
+      "reached": null,
+      "rides": 1,
+      "saved": 0,
+    },
+    {
+      "card": 1,
+      "countedFrom": null,
+      "end": "2026-01-09",
+      "first": "2026-01-03 00:05:00",
+      "freeRides": 0,
+      "isPartial": false,
+      "paid": 590,
+      "reached": null,
+      "rides": 2,
+      "saved": 0,
+    },
+  ],
   "cards": [
     {
       "card": 1,
@@ -463,6 +561,7 @@ exports[`--json 1`] = `
     "saved": 0,
     "weeksCapped": 0,
   },
+  "weeksStartOn": "Monday",
   "years": [
     {
       "busRides": 0,
@@ -594,5 +693,28 @@ Your style
   Commuter             0.0%    45%  on weekdays from 7 to 10 AM or 4 to 7 PM
   Weekend Rider        0.0%    40%  on weekends
   Bus Fan              0.0%    50%  on buses
+"
+`;
+
+exports[`--weeks 1`] = `
+"Calendar weeks
+  Week of        Days  Rides  Capped  Saved  Per ride   Paid
+  Mar 02, 2025      7      2       0  $0.00     $2.90  $5.80
+  Mar 09, 2025*     2      1       0  $0.00     $2.90  $2.90
+
+  Weeks start on Sunday.
+
+  * Only some of its days have data.
+
+Weekly cap weeks
+  First ride     Card   Last day      Reached  Rides  Free  Saved   Paid
+  Mar 02, 2025   …S-31  Mar 08, 2025  –            1     0  $0.00  $2.90
+  Mar 03, 2025   …E-21  Mar 09, 2025  –            1     0  $0.00  $2.90
+  Mar 10, 2025*  …E-21  Mar 16, 2025  –            1     0  $0.00  $2.90
+
+  Each card has its own weeks for the cap. Since August 2023, one lasts 7 days from its first ride. These have only subway and bus rides, without transfers.
+
+  * Only some of its days have data.
+
 "
 `;

@@ -53,7 +53,7 @@ test("the address only has what isn't the default", () => {
   for (const caps of [COMPARED_CAPS, OTHERS, []]) {
     for (const rideChange of [0, -50, 100]) {
       for (const page of ["summary", "wrapped"] as const) {
-        const address = { page, year: 2025, caps, rideChange };
+        const address = { page, year: 2025, weekStart: 6, caps, rideChange };
         expect(parseAddress(`#${formatAddress(address)}`)).toEqual(address);
       }
     }
@@ -61,9 +61,12 @@ test("the address only has what isn't the default", () => {
 });
 
 test("wrong parts of an address are left out", () => {
-  expect(parseAddress("#page=x&year=1&cap=oops&cap=no+cap&rides=1e9")).toEqual({
+  expect(
+    parseAddress("#page=x&year=1&week=x&cap=oops&cap=no+cap&rides=1e9"),
+  ).toEqual({
     page: "summary",
     year: null,
+    weekStart: 0,
     caps: [{ days: 7, cap: null, fare: null }],
     rideChange: 0,
   });

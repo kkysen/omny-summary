@@ -7,6 +7,7 @@ import {
   type DateRange,
   daysBetween,
   isInRange,
+  later,
   type LocalDate,
   type LocalTime,
   type Period,
@@ -275,47 +276,93 @@ export function currentWeeks(
   });
 }
 
-/** A week that reached the cap, as OMNY charged it. */
-export interface CappedWeek {
+/** One card's week for the cap, as OMNY charged it. */
+export interface CapWeek {
+  /** Its transit account number, so only show the end of it. */
+  readonly card: string;
   /** The first ride's time. */
   readonly first: LocalTime;
-  /** When the ride that reached the cap was. */
-  readonly reached: LocalTime;
+  /** The last day of the week. */
+  readonly end: LocalDate;
+  /** If the data ends before the week does, such as when it isn't over. */
+  readonly isPartial: boolean;
+  /** When the ride that reached the cap was, or `null` if none did. */
+  readonly reached: LocalTime | null;
+  /** If OMNY left these rides out of the capped week after them, when that started. */
+  readonly countedFrom: LocalDate | null;
   readonly rides: number;
   readonly freeRides: number;
+  readonly paid: Cents;
   readonly saved: Cents;
 }
 
-/** Oldest first for each card. `rides` and `periods` should be all of them, since weeks can start in another year. */
-export function cappedWeeks(
+export interface CappedWeek extends CapWeek {
+  readonly reached: LocalTime;
+}
+
+/**
+ * Every week since there was a cap, oldest first.
+ * Rides whose week may have started before the data does aren't in any.
+ * `rides` and `periods` should be all of them.
+ * A week that's only partly in `range` is still whole, since its other rides count toward the cap.
+ * `asOf` is how recent the data is, which can be after the last ride.
+ */
+export function capWeeks(
   rides: readonly Trip[],
   periods: readonly Period[],
-): CappedWeek[] {
-  return byCard(rides).flatMap((cardRides) =>
+  { asOf, range = ALL_DATES }: { asOf?: LocalTime; range?: DateRange } = {},
+): CapWeek[] {
+  const lastPeriod = periods.at(-1);
+  const weeks = byCard(rides).flatMap((cardRides) =>
     periods.flatMap((period) => {
       const inPeriod = cardRides.filter(
         ({ time }) => time >= period.start && time <= period.end,
       );
+      const until =
+        period === lastPeriod && asOf ? later(period.end, asOf) : period.end;
       return splitWeeks(skipPartialWeek(inPeriod, period)).flatMap(
-        ({ rides: week }): CappedWeek[] => {
+        ({ rides: week, countedFrom }): CapWeek[] => {
           const [first] = week;
-          const full = (ride: Trip) => fareOn(dateOf(ride.time));
-          const reached = week.find((ride) => ride.fare < full(ride));
-          if (!first || !reached) {
+          if (
+            !first ||
+            fareRulesOn(dateOf(first.time)).weeklyCap === null ||
+            !week.some(({ time }) => isInRange(range, time))
+          ) {
             return [];
           }
+          const full = (ride: Trip) => fareOn(dateOf(ride.time));
+          const end = lastDayOfWeek(dateOf(first.time));
           return [
             {
+              card: first.card,
               first: first.time,
-              reached: reached.time,
+              end,
+              isPartial: dateOf(until) <= end,
+              reached:
+                week.find((ride) => ride.fare < full(ride))?.time ?? null,
+              countedFrom,
               rides: week.length,
               freeRides: week.filter(({ fare }) => fare === 0).length,
+              paid: sum(week.map(({ fare }) => fare)),
               saved: sum(week.map((ride) => full(ride) - ride.fare)),
             },
           ];
         },
       );
     }),
+  );
+  return weeks.sort((a, b) =>
+    a.first < b.first ? -1 : a.first > b.first ? 1 : 0,
+  );
+}
+
+/** Only the weeks that reached the cap. */
+export function cappedWeeks(
+  rides: readonly Trip[],
+  periods: readonly Period[],
+): CappedWeek[] {
+  return capWeeks(rides, periods).flatMap((week) =>
+    week.reached === null ? [] : [{ ...week, reached: week.reached }],
   );
 }
 

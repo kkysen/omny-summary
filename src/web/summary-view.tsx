@@ -7,11 +7,13 @@ import type { Cents } from "../core/money.ts";
 import { countByHour } from "../core/ride-times.ts";
 import type { Count, Summary } from "../core/summary.ts";
 import { dateOf, newYorkTime } from "../core/time.ts";
-import type { WeeklyCapDifference } from "../core/weekly-cap.ts";
+import { capWeeks, type WeeklyCapDifference } from "../core/weekly-cap.ts";
+import { CAP_WEEKS_NOTE, reachedText } from "../display/cap-weeks.ts";
 import { splitCostText } from "../display/cards.ts";
 import { currentWeekNote, untilFreeText } from "../display/current-week.ts";
 import { oddChargesMessage } from "../display/odd-charges.ts";
 import {
+  cardEnd,
   cardName,
   formatCount,
   formatDate,
@@ -312,6 +314,54 @@ function Compared({ difference }: { readonly difference: Cents }) {
   );
 }
 
+function CapWeeks({ summary }: SectionProps) {
+  const weeks = useMemo(
+    () => capWeeks(summary.allRides, summary.allPeriods, summary),
+    [summary],
+  );
+  if (weeks.length === 0) {
+    return null;
+  }
+  const hasCards = new Set(weeks.map(({ card }) => card)).size > 1;
+  return (
+    <details>
+      <summary>Each week of the cap</summary>
+      <p class="note">{CAP_WEEKS_NOTE}</p>
+      <Table
+        label="Each week of the cap"
+        columns={[
+          { header: "First ride" },
+          ...(hasCards ? [{ header: "Card" }] : []),
+          { header: "Last day" },
+          { header: "Reached" },
+          { header: "Rides", align: "right" },
+          { header: "Free", align: "right" },
+          { header: "Saved", align: "right" },
+          { header: "Paid", align: "right" },
+        ]}
+        rows={weeks.map((week) => ({
+          cells: [
+            `${formatDate(dateOf(week.first))}${week.isPartial ? "*" : ""}`,
+            ...(hasCards ? [cardEnd(week.card)] : []),
+            formatDate(week.end),
+            <span class={week.reached === null ? "" : "good"}>
+              {reachedText(week)}
+            </span>,
+            formatCount(week.rides),
+            formatCount(week.freeRides),
+            formatMoney(week.saved),
+            formatMoney(week.paid),
+          ],
+          bar: week.paid,
+        }))}
+      />
+      {weeks.some(({ isPartial }) => isPartial) && (
+        <p class="note">* Only some of its days have data.</p>
+      )}
+    </details>
+  );
+}
+
 function WeeklyCap({ summary }: SectionProps) {
   const check = summary.weeklyCapCheck;
   const { charged, expected, expectedWithoutFreeRides, differences } = check;
@@ -385,6 +435,7 @@ function WeeklyCap({ summary }: SectionProps) {
           after them.
         </p>
       )}
+      <CapWeeks summary={summary} />
     </section>
   );
 }
@@ -399,7 +450,7 @@ export function SummaryView({ summary, address, onChange }: SummaryViewProps) {
     <>
       <Overview summary={summary} />
       <CurrentWeeks summary={summary} />
-      <TrendsSection summary={summary} />
+      <TrendsSection summary={summary} address={address} onChange={onChange} />
       <Money summary={summary} />
       <WeeklyCap summary={summary} />
       <FareCaps summary={summary} address={address} onChange={onChange} />

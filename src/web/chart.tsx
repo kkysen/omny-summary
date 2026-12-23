@@ -14,8 +14,16 @@ const MAX_COLUMN_WIDTH = 24;
 const CORNER = 4;
 /** Enough for a label like `Jan`. */
 const MIN_MONTH_WIDTH = 28;
-function hasMonths(slot: number): boolean {
-  return slot >= MIN_MONTH_WIDTH;
+/** If there's room for the months' names. A month has at least 4 weeks. */
+function hasMonths(slot: number, unit: TrendUnit): boolean {
+  switch (unit) {
+    case "year":
+      return false;
+    case "month":
+      return slot >= MIN_MONTH_WIDTH;
+    case "week":
+      return slot * 4 >= MIN_MONTH_WIDTH;
+  }
 }
 
 /** Enough for a label like `2026`. */
@@ -66,7 +74,7 @@ interface ChartProps {
 }
 
 /**
- * A column for each year or month.
+ * A column for each year, month, or week.
  * Pointing at one, tapping it, or moving to it with the arrow keys shows its exact number.
  */
 export function Chart({ measure, unit, points }: ChartProps) {
@@ -150,7 +158,7 @@ export function Chart({ measure, unit, points }: ChartProps) {
         {width > 0 && (
           <svg
             width={width}
-            height={BASELINE + (unit === "month" && hasMonths(slot) ? 40 : 24)}
+            height={BASELINE + (hasMonths(slot, unit) ? 40 : 24)}
             role="group"
             aria-label={`${measure.name} by ${unit}. Use the arrow keys to move between them.`}
             onPointerMove={moveTo}
@@ -234,7 +242,7 @@ export function Chart({ measure, unit, points }: ChartProps) {
                 </g>
               );
             })}
-            <XLabels points={points} slot={slot} />
+            <XLabels points={points} unit={unit} slot={slot} />
           </svg>
         )}
         {active !== null && activePoint && (
@@ -261,15 +269,15 @@ export function Chart({ measure, unit, points }: ChartProps) {
 
 interface XLabelsProps {
   readonly points: readonly TrendPoint[];
+  readonly unit: TrendUnit;
   readonly slot: number;
 }
 
 /** The months, if there's room, and each year under its first column. */
-function XLabels({ points, slot }: XLabelsProps) {
+function XLabels({ points, unit, slot }: XLabelsProps) {
   const names = points.map(({ name }) => name.split("-"));
-  const isMonthly = names[0]?.[1] !== undefined;
   const middleOf = (i: number) => LEFT + (i + 0.5) * slot;
-  if (!isMonthly) {
+  if (unit === "year") {
     return (
       <g aria-hidden="true">
         {names.map(([year], i) => (
@@ -280,23 +288,33 @@ function XLabels({ points, slot }: XLabelsProps) {
       </g>
     );
   }
-  const showMonths = hasMonths(slot);
+  const showMonths = hasMonths(slot, unit);
+  // Several weeks start in the same month.
+  const monthStarts = names.flatMap(([, month], i) =>
+    month === names[i - 1]?.[1] ? [] : [{ month, i }],
+  );
   const starts = names.flatMap(([year], i) =>
     year === names[i - 1]?.[0] ? [] : [{ year, i }],
   );
   return (
     <g aria-hidden="true">
       {showMonths &&
-        names.map(([, month], i) => (
-          <text
-            key={points[i]?.name}
-            class="label"
-            x={middleOf(i)}
-            y={BASELINE + 17}
-          >
-            {MONTHS[Number(month) - 1]}
-          </text>
-        ))}
+        monthStarts.map(({ month, i }, n) => {
+          const end = monthStarts[n + 1]?.i ?? points.length;
+          // The first and last months can have only a week or two.
+          return (
+            (end - i) * slot >= MIN_MONTH_WIDTH && (
+              <text
+                key={points[i]?.name}
+                class="label"
+                x={middleOf(i)}
+                y={BASELINE + 17}
+              >
+                {MONTHS[Number(month) - 1]}
+              </text>
+            )
+          );
+        })}
       {starts.map(({ year, i }, n) => {
         const end = starts[n + 1]?.i ?? points.length;
         // It would run into the next year's, or off the edge.

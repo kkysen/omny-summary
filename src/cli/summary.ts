@@ -13,12 +13,13 @@ import {
   parseLocalDate,
 } from "../core/time.ts";
 import { trends } from "../core/trends.ts";
-import { realFares } from "../core/weekly-cap.ts";
+import { capWeeks, realFares } from "../core/weekly-cap.ts";
 import {
   FARE_CAP_EXAMPLES,
   fareCapText,
   parseFareCap,
 } from "../display/fare-cap-text.ts";
+import { WEEKDAY_NAMES } from "../display/format.ts";
 import { CARD_OPTIONS, chooseCards } from "./cards.ts";
 import { type Command, parseArguments } from "./command.ts";
 import { UsageError } from "./errors.ts";
@@ -27,6 +28,7 @@ import { findFiles, FOLDER_OPTION } from "./folder.ts";
 import { summaryJson } from "./json.ts";
 import { summaryText } from "./text.ts";
 import { TREND_CHOICES, type TrendChoice } from "./trends-text.ts";
+import { WEEK_CHOICES, type WeekChoice } from "./weeks-text.ts";
 
 function parseFareCaps(text: string): FareCap[] {
   if (text === "presets") {
@@ -78,6 +80,29 @@ function parseTrendChoice(text: string): TrendChoice {
   return choice;
 }
 
+function parseWeekChoice(text: string): WeekChoice {
+  const choice = WEEK_CHOICES.find((choice) => choice === text);
+  if (choice === undefined) {
+    throw new UsageError(
+      `invalid --weeks: ${JSON.stringify(text)}, expected ${WEEK_CHOICES.join(", ")}`,
+    );
+  }
+  return choice;
+}
+
+/** Days since Monday. */
+function parseWeekStart(text: string): number {
+  const day = WEEKDAY_NAMES.findIndex(
+    (name) => name.toLowerCase() === text.toLowerCase(),
+  );
+  if (day === -1) {
+    throw new UsageError(
+      `invalid --week-start: ${JSON.stringify(text)}, expected a day like monday or sunday`,
+    );
+  }
+  return day;
+}
+
 export const summaryCommand: Command = async (args, output) => {
   const { values, positionals } = parseArguments(args, {
     ...FOLDER_OPTION,
@@ -85,6 +110,8 @@ export const summaryCommand: Command = async (args, output) => {
     from: { type: "string" },
     to: { type: "string" },
     trends: { type: "string", default: "main" },
+    weeks: { type: "string", default: "none" },
+    "week-start": { type: "string", default: "monday" },
     "fare-cap": { type: "string", multiple: true, default: [] },
     "ride-change": { type: "string", default: "0%" },
     "future-card": { type: "boolean", default: false },
@@ -93,6 +120,8 @@ export const summaryCommand: Command = async (args, output) => {
   const otherCaps = values["fare-cap"].flatMap(parseFareCaps);
   const rideChange = parseRideChange(values["ride-change"]);
   const shownTrends = parseTrendChoice(values.trends);
+  const shownWeeks = parseWeekChoice(values.weeks);
+  const weekStart = parseWeekStart(values["week-start"]);
 
   const range = {
     from: parseDate("--from", values.from),
@@ -128,6 +157,12 @@ export const summaryCommand: Command = async (args, output) => {
       months: trends(summary, "month"),
     },
     shownTrends,
+    weeks: {
+      calendar: trends(summary, "week", weekStart),
+      start: weekStart,
+      cap: capWeeks(summary.allRides, summary.allPeriods, summary),
+    },
+    shownWeeks,
     excluded,
   };
   return {

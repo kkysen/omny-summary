@@ -174,6 +174,19 @@ test("$NO_COLOR turns colors off, but not bars", async () => {
   expect(text).toContain("█");
 });
 
+test("--weeks", async () => {
+  const run = async (...args: string[]) => {
+    const { stdout } = await omny("summary", "family.csv", ...args);
+    return stdout;
+  };
+  expect(await run()).not.toContain("Calendar weeks");
+  const all = await run("--weeks", "all", "--week-start", "Sunday");
+  const start = all.indexOf("Calendar weeks");
+  expect(
+    all.slice(start, all.indexOf("This week's cap", start)),
+  ).toMatchSnapshot();
+});
+
 test("cards are left out once, or from now on", async () => {
   const rides = async (...args: string[]) => {
     const { stdout } = await omny("summary", "family.csv", ...args);
@@ -236,6 +249,8 @@ test.each([
     "--from 2026-01-02 is after --to 2026-01-01",
   ],
   [["summary", "new.zip", "--trends", "some"], 'invalid --trends: "some"'],
+  [["summary", "new.zip", "--weeks", "some"], 'invalid --weeks: "some"'],
+  [["summary", "new.zip", "--week-start", "x"], 'invalid --week-start: "x"'],
   [["summary", "new.zip", "--exclude-card", "9"], "no card's number ends in"],
   [["summary", "family.csv", "--exclude-card", "1"], "2 cards end in that"],
   [["cards", "new.zip", "--exclude", ""], 'invalid --exclude: ""'],

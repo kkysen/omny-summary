@@ -21,7 +21,7 @@ export interface Trends {
 export const TREND_CHOICES = ["main", "all", "none"] as const;
 export type TrendChoice = (typeof TREND_CHOICES)[number];
 
-function table(
+export function trendTable(
   layout: Layout,
   header: string,
   points: readonly TrendPoint[],
@@ -116,8 +116,10 @@ export function trendsText(
   return [
     layout.section(
       "Over time",
-      table(layout, "Year", years, choice),
-      ...(layout.hasBars ? charts : [table(layout, "Month", months, choice)]),
+      trendTable(layout, "Year", years, choice),
+      ...(layout.hasBars
+        ? charts
+        : [trendTable(layout, "Month", months, choice)]),
       notes.flatMap((note) => layout.note(note)),
     ),
   ];

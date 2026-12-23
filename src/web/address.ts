@@ -1,5 +1,6 @@
 import { COMPARED_CAPS, type FareCap } from "../core/fare-cap.ts";
 import { fareCapText, parseFareCap } from "../display/fare-cap-text.ts";
+import { WEEKDAY_NAMES } from "../display/format.ts";
 
 export type Page = "summary" | "wrapped";
 
@@ -11,6 +12,8 @@ export interface Address {
   readonly page: Page;
   /** The year on the Wrapped page, or `null` for the default. */
   readonly year: number | null;
+  /** The day that weeks start on in the graphs, where 0 is Monday. */
+  readonly weekStart: number;
   readonly caps: readonly FareCap[];
   /** How many more rides to estimate, in percent. */
   readonly rideChange: number;
@@ -26,6 +29,7 @@ const MAX_CAPS = 20;
 const DEFAULT: Address = {
   page: "summary",
   year: null,
+  weekStart: 0,
   caps: COMPARED_CAPS,
   rideChange: 0,
 };
@@ -38,6 +42,7 @@ function capTexts(caps: readonly FareCap[]): string[] {
 export function formatAddress({
   page,
   year,
+  weekStart,
   caps,
   rideChange,
 }: Address): string {
@@ -47,6 +52,9 @@ export function formatAddress({
   }
   if (year !== DEFAULT.year) {
     params.set("year", String(year));
+  }
+  if (weekStart !== DEFAULT.weekStart) {
+    params.set("week", (WEEKDAY_NAMES[weekStart] ?? "").toLowerCase());
   }
   const texts = capTexts(caps);
   if (texts.join() !== capTexts(DEFAULT.caps).join()) {
@@ -69,9 +77,13 @@ export function parseAddress(hash: string): Address {
     rideChange >= MIN_RIDE_CHANGE &&
     rideChange <= MAX_RIDE_CHANGE;
   const year = params.get("year") ?? "";
+  const weekStart = WEEKDAY_NAMES.findIndex(
+    (name) => name.toLowerCase() === params.get("week"),
+  );
   return {
     page: params.get("page") === "wrapped" ? "wrapped" : "summary",
     year: /^20\d\d$/.test(year) ? Number(year) : DEFAULT.year,
+    weekStart: weekStart === -1 ? DEFAULT.weekStart : weekStart,
     caps: params.has("cap")
       ? params
           .getAll("cap")

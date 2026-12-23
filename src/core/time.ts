@@ -144,6 +144,11 @@ export function weekday(date: LocalDate): number {
   return (new Date(asUtc(date)).getUTCDay() + 6) % 7;
 }
 
+/** The first day of `date`'s week, where weeks start on `start`, counted like `weekday`. */
+export function startOfWeek(date: LocalDate, start = 0): LocalDate {
+  return addDays(date, -((weekday(date) - start + 7) % 7));
+}
+
 export function earlier(a: LocalTime, b: LocalTime): LocalTime {
   return a < b ? a : b;
 }

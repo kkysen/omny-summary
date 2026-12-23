@@ -5,6 +5,7 @@ import { countByHour } from "../core/ride-times.ts";
 import { futureCardSavings, type Summary } from "../core/summary.ts";
 import type { LocalDate, LocalTime } from "../core/time.ts";
 import type { WeeklyCapDifference } from "../core/weekly-cap.ts";
+import { WEEKDAY_NAMES } from "../display/format.ts";
 import type { SummaryOptions } from "./text.ts";
 
 interface DifferenceJson {
@@ -56,6 +57,10 @@ function fareCapJson(result: FareCapResult) {
 export function summaryJson(summary: Summary, options: SummaryOptions): string {
   const { weeklyCapCheck: check } = summary;
   const { cards, splitCost } = cardsIn(summary);
+  // Without the card numbers. `null` is one without trips in the range.
+  const cardIndex = (card: string) =>
+    cards.findIndex((other) => other.card === card) + 1 || null;
+  const { weeks } = options;
   const json = {
     range: summary.range,
     periods: summary.periods,
@@ -79,9 +84,8 @@ export function summaryJson(summary: Summary, options: SummaryOptions): string {
       differences: check.differences.flatMap(differenceJson),
     },
     asOf: summary.asOf,
-    // Without the card numbers. `null` is one without trips in the range.
     currentWeeks: summary.currentWeeks.map(({ card, ...week }) => ({
-      card: cards.findIndex((other) => other.card === card) + 1 || null,
+      card: cardIndex(card),
       ...week,
     })),
     cards: cards.map(({ card: _, ...rest }, i) => ({ card: i + 1, ...rest })),
@@ -90,6 +94,12 @@ export function summaryJson(summary: Summary, options: SummaryOptions): string {
     ridesByWeekdayAndHour: countByHour(summary.rides),
     years: options.trends.years,
     months: options.trends.months,
+    weeksStartOn: WEEKDAY_NAMES[weeks.start],
+    calendarWeeks: weeks.calendar,
+    capWeeks: weeks.cap.map(({ card, ...week }) => ({
+      card: cardIndex(card),
+      ...week,
+    })),
     futureCardSavings: options.futureCard ? futureCardSavings(summary) : null,
     rideChangePercent: options.rideChange,
     fareCaps: options.fareCaps.map(fareCapJson),

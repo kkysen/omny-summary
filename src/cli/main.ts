@@ -67,6 +67,10 @@ Options for summary:
   --trends main|all|none     Which graphs of each year and month to show.
                              The default is main: rides, what you paid,
                              and the fare per ride.
+  --weeks calendar|cap|all   Also show each calendar week, each week of
+                             the weekly cap, or both.
+  --week-start sunday        The day that calendar weeks start on.
+                             The default is monday.
   --fare-cap '$123/45 days'  Also show what another cap would have cost,
                              using the fare on each trip's date.
                              Add 'at $2.90' for that fare on every trip,

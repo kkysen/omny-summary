@@ -30,6 +30,7 @@ import {
 import { excludedText } from "./cards.ts";
 import { type Column, Layout, type Output, type Row } from "./layout.ts";
 import { type TrendChoice, type Trends, trendsText } from "./trends-text.ts";
+import { type WeekChoice, type Weeks, weeksText } from "./weeks-text.ts";
 
 const LABEL: Column = {};
 const NUMBER: Column = { align: "right" };
@@ -457,6 +458,8 @@ export interface SummaryOptions {
   readonly changedFares: ReturnType<typeof realFares> | null;
   readonly trends: Trends;
   readonly shownTrends: TrendChoice;
+  readonly weeks: Weeks;
+  readonly shownWeeks: WeekChoice;
   /** The cards that were left out. */
   readonly excluded: readonly string[];
 }
@@ -474,6 +477,7 @@ export function summaryText(
     rideTimes(layout, summary),
     ...cards(layout, summary),
     ...trendsText(layout, options.trends, options.shownTrends),
+    ...weeksText(layout, options.weeks, options.shownWeeks),
     currentWeek(layout, summary, options.today),
     weeklyCap(layout, summary),
     ...(options.futureCard ? [futureCard(layout, summary)] : []),
