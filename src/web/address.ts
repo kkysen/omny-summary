@@ -36,7 +36,7 @@ const DEFAULT: Address = {
   page: "summary",
   year: null,
   dayStart: 0,
-  weekStart: 0,
+  weekStart: "cap",
   caps: COMPARED_CAPS,
   rideChange: 0,
 };

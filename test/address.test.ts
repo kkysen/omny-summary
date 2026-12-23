@@ -89,9 +89,12 @@ test("the address only has what isn't the default", () => {
 });
 
 test("weeks can be the ones that OMNY counted", () => {
-  const address = { ...parseAddress(""), weekStart: "cap" } as const;
-  expect(formatAddress(address)).toBe("week=omny");
-  expect(parseAddress("#week=omny")).toEqual(address);
+  // They're the default, but links from before that have them.
+  expect(parseAddress("").weekStart).toBe("cap");
+  expect(parseAddress("#week=omny")).toEqual(parseAddress(""));
+  const monday = { ...parseAddress(""), weekStart: 0 };
+  expect(formatAddress(monday)).toBe("week=monday");
+  expect(parseAddress("#week=monday")).toEqual(monday);
 });
 
 test("wrong parts of an address are left out", () => {
@@ -101,7 +104,7 @@ test("wrong parts of an address are left out", () => {
     page: "summary",
     year: null,
     dayStart: 0,
-    weekStart: 0,
+    weekStart: "cap",
     caps: [{ days: 7, cap: null, fare: null }],
     rideChange: 0,
   });

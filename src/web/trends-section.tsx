@@ -168,9 +168,9 @@ export function TrendsSection(props: TrendsSectionProps) {
         // It's the same as the rides.
         !(unit === "week" && measure === PER_WEEK),
     ).map((measure) => (
-      // Without the unit, a chart would keep its place from the other one.
+      // Without the unit and the weeks, a chart would keep its place from the other ones.
       <Chart
-        key={`${measure.name} ${unit}`}
+        key={`${measure.name} ${unit} ${weekStart}`}
         measure={measure}
         unit={unit}
         points={points}
@@ -214,12 +214,12 @@ export function TrendsSection(props: TrendsSectionProps) {
                 })
               }
             >
+              <option value="cap">OMNY caps</option>
               {WEEKDAY_NAMES.map((name, day) => (
                 <option key={name} value={day}>
                   From {name}
                 </option>
               ))}
-              <option value="cap">OMNY caps</option>
             </select>
           </label>
         </p>
