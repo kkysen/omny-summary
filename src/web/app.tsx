@@ -507,7 +507,11 @@ export function App() {
 
       <footer>
         <p>
-          This isn't made by OMNY or the MTA.{" "}
+          Made by{" "}
+          <a href="https://github.com/kkysen" target="_blank" rel="noreferrer">
+            Khyber Sen
+          </a>
+          .{" "}
           <a
             href="https://github.com/kkysen/omny-summary"
             target="_blank"
