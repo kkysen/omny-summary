@@ -88,8 +88,9 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - Wrapped's busiest week is any 7 days in a row.
   Its busiest day and week can start at another hour, such as 4 AM, but nothing else in it does.
 - Card numbers are never shown whole, and `--json` leaves them out, so the results are safer to share.
-- A cap or pass has one text form, such as `$35/7 days at $3.00`,
-  which `--fare-cap`, the tables, and the website's address all use.
+- A cap or pass has a text form, such as `$35/7 days at $3.00`,
+  which the website's address uses, and a form to show, such as `$3 fare, $35/7 days`.
+  `--fare-cap` takes either.
 - Money is whole cents, never floating-point dollars.
 - Times are New York local times without an offset, as in the newer exports.
   Don't use `Date` for them, since it would apply the computer's own time zone.

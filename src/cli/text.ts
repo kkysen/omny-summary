@@ -1,6 +1,5 @@
 import { cardsIn } from "../core/cards.ts";
 import type { FareCapResult } from "../core/fare-cap.ts";
-import { fareOn } from "../core/fares.ts";
 import type { Cents } from "../core/money.ts";
 import { countByHour } from "../core/ride-times.ts";
 import {
@@ -8,17 +7,16 @@ import {
   futureCardSavings,
   type Summary,
 } from "../core/summary.ts";
-import { dateOf, type LocalDate } from "../core/time.ts";
+import type { LocalDate } from "../core/time.ts";
 import type { realFares, WeeklyCapDifference } from "../core/weekly-cap.ts";
 import { currentWeekNote, untilFreeText } from "../display/current-week.ts";
 import { splitCostText } from "../display/cards.ts";
-import { fareCapName, PASS_NOTE } from "../display/fare-cap-text.ts";
+import { fareCapDescription, PASS_NOTE } from "../display/fare-cap-text.ts";
 import {
   cardName,
   formatCount,
   formatDate,
   formatHour,
-  formatFares,
   formatMoney,
   formatPercent,
   formatPerRide,
@@ -390,8 +388,7 @@ function fareCaps(
     "Fare caps",
     layout.table(
       [
-        { header: "Cap" },
-        { header: "Fare" },
+        { header: "Fare and cap" },
         { header: "Reached", align: "right" },
         { header: "Per ride", align: "right" },
         { header: "Cost", align: "right" },
@@ -400,8 +397,7 @@ function fareCaps(
       [
         {
           cells: [
-            changedFares ? "Real caps" : "What you paid",
-            formatFares(summary.rides.map(({ time }) => fareOn(dateOf(time)))),
+            changedFares ? "Real fares and caps" : "What you paid",
             formatCount(changedFares?.weeksCapped ?? summary.weeksCapped),
             formatPerRide(baseline, rideCount),
             formatMoney(baseline),
@@ -409,10 +405,9 @@ function fareCaps(
           ],
           bar: baseline,
         },
-        ...results.map(({ cap, fares, cappedFare, capsHit }) => ({
+        ...results.map(({ cap, cappedFare, capsHit }) => ({
           cells: [
-            fareCapName(cap),
-            formatFares(fares),
+            fareCapDescription(cap),
             cap.cap === null ? "" : formatCount(capsHit),
             formatPerRide(cappedFare, rideCount),
             formatMoney(cappedFare),
@@ -432,11 +427,10 @@ function fareCaps(
           `This is an estimate for ${Math.abs(rideChange)}% ${rideChange > 0 ? "more" : "fewer"} rides, spread evenly over the days you rode.`,
         ),
     layout.table(
-      [{ header: "Cap" }, { header: "Fare" }, { header: "Worth it from" }],
-      hasBreakEven.map(({ cap, fares, breakEvenRides }) => ({
+      [{ header: "Fare and cap" }, { header: "Worth it from" }],
+      hasBreakEven.map(({ cap, breakEvenRides }) => ({
         cells: [
-          fareCapName(cap),
-          formatMoney(fares.at(-1) ?? 0),
+          fareCapDescription(cap),
           `${formatCount(breakEvenRides ?? 0)} rides in ${formatCount(cap.days)} ${cap.days === 1 ? "day" : "days"}`,
         ],
       })),

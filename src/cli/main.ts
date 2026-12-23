@@ -71,10 +71,10 @@ Options for summary:
                              the weekly cap, or both.
   --week-start sunday        The day that calendar weeks start on.
                              The default is monday.
-  --fare-cap '$123/45 days'  Also show what another cap would have cost,
-                             using the fare on each trip's date.
-                             Add 'at $2.90' for that fare on every trip,
-                             or 'from Monday' for weeks that start then.
+  --fare-cap '$3 fare, $35/7 days'
+                             Also show what this fare and cap would have cost.
+                             Without a fare, it's the real one on each date.
+                             Add 'from Monday' for weeks that start then.
                              '$132/30-day pass' is one paid for all at once,
                              and 'no cap' is every trip at its full fare.
                              Can be given more than once.

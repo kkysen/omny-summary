@@ -562,6 +562,79 @@ input[aria-invalid="true"] {
   accent-color: var(--data);
 }
 
+/* What rides would have cost */
+
+.options {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.options > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.options > li:first-child {
+  border-top: 0;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13em 13em;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.option p {
+  margin: 0;
+}
+
+.cost {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cost strong {
+  display: block;
+  font-size: 1.2rem;
+}
+
+.cost span {
+  font-size: 0.875rem;
+}
+
+.option-buttons {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+
+.options .fields {
+  margin: 12px 0 0;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--page);
+}
+
+.add {
+  margin-bottom: 20px;
+}
+
+@media (max-width: 700px) {
+  .option {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cost {
+    text-align: left;
+  }
+
+  .option-buttons {
+    justify-content: start;
+  }
+}
+
 .cards {
   margin: 0 0 12px;
   padding: 0;

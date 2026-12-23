@@ -5,6 +5,7 @@ import {
   changeRides,
   FARE_CAP_PRESETS,
   type FareCap,
+  type FareCapResult,
   simulateFareCap,
 } from "../core/fare-cap.ts";
 import { fareOn } from "../core/fares.ts";
@@ -13,7 +14,7 @@ import type { Summary } from "../core/summary.ts";
 import { dateOf } from "../core/time.ts";
 import { realFares } from "../core/weekly-cap.ts";
 import {
-  fareCapName,
+  fareCapDescription,
   fareCapText,
   PASS_NOTE,
 } from "../display/fare-cap-text.ts";
@@ -21,7 +22,6 @@ import {
   formatCount,
   formatFares,
   formatMoney,
-  formatPerRide,
   formatRatio,
 } from "../display/format.ts";
 import {
@@ -30,7 +30,6 @@ import {
   MAX_RIDE_CHANGE,
   MIN_RIDE_CHANGE,
 } from "./address.ts";
-import { Table } from "./table.tsx";
 
 const NEW_CAP: FareCap = { days: 7, cap: 3500, fare: 300 };
 
@@ -81,36 +80,6 @@ function NumberField({ label, value, max, step, onChange }: NumberFieldProps) {
   );
 }
 
-interface ChoiceProps<T extends string> {
-  readonly legend: string;
-  readonly name: string;
-  readonly value: T;
-  readonly options: readonly { readonly value: T; readonly name: string }[];
-  readonly onChange: (value: T) => void;
-}
-
-function Choice<T extends string>(props: ChoiceProps<T>) {
-  const { legend, name, value, options, onChange } = props;
-  return (
-    <fieldset class="field">
-      <legend>{legend}</legend>
-      <div class="choice">
-        {options.map((option) => (
-          <label key={option.value}>
-            <input
-              type="radio"
-              name={name}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-            />
-            <span>{option.name}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 const toCents = (dollars: number): Cents => Math.round(dollars * 100);
 
 interface EditorProps {
@@ -118,27 +87,19 @@ interface EditorProps {
   readonly onChange: (cap: FareCap) => void;
 }
 
+/** Only the numbers. Passes, weeks from Monday, and no cap are among the ones to add. */
 function Editor({ cap, onChange }: EditorProps) {
-  const kind = cap.cap === null ? "none" : cap.isPass ? "pass" : "cap";
   return (
     <div class="fields">
-      <Choice
-        legend="Kind"
-        name="kind"
-        value={kind}
-        options={[
-          { value: "cap", name: "Cap" },
-          { value: "pass", name: "Pass" },
-          { value: "none", name: "No cap" },
-        ]}
-        onChange={(value) =>
-          onChange({
-            ...cap,
-            cap: value === "none" ? null : (cap.cap ?? 3500),
-            isPass: value === "pass",
-          })
-        }
-      />
+      {cap.fare !== null && !cap.isPass && (
+        <NumberField
+          label="Fare ($)"
+          value={cap.fare / 100}
+          max={100}
+          step="0.01"
+          onChange={(dollars) => onChange({ ...cap, fare: toCents(dollars) })}
+        />
+      )}
       {cap.cap !== null && (
         <>
           <NumberField
@@ -155,83 +116,85 @@ function Editor({ cap, onChange }: EditorProps) {
             step="1"
             onChange={(days) => onChange({ ...cap, days })}
           />
-          <Choice
-            legend="Starts on"
-            name="start"
-            value={cap.fromMonday ? "monday" : "ride"}
-            options={[
-              { value: "ride", name: "First ride" },
-              { value: "monday", name: "Monday" },
-            ]}
-            onChange={(value) =>
-              onChange({ ...cap, fromMonday: value === "monday" })
-            }
-          />
         </>
-      )}
-      <Choice
-        legend="Fare"
-        name="fare"
-        value={cap.fare === null ? "date" : "same"}
-        options={[
-          { value: "date", name: "Real, by date" },
-          { value: "same", name: "Always the same" },
-        ]}
-        onChange={(value) =>
-          onChange({ ...cap, fare: value === "date" ? null : 300 })
-        }
-      />
-      {cap.fare !== null && (
-        <NumberField
-          label="Fare ($)"
-          value={cap.fare / 100}
-          max={100}
-          step="0.01"
-          onChange={(dollars) => onChange({ ...cap, fare: toCents(dollars) })}
-        />
       )}
     </div>
   );
 }
 
-/** How much more or less than `baseline` something costs. */
-function Difference({ amount }: { readonly amount: Cents }) {
+/** How much more or less than `than` something costs. */
+function Difference({
+  amount,
+  than,
+}: {
+  readonly amount: Cents;
+  readonly than: string;
+}) {
   if (amount === 0) {
-    return <>the same</>;
+    return <span>the same as {than}</span>;
   }
   const text = formatMoney(Math.abs(amount));
-  return amount > 0 ? (
-    <span class="bad">{text} more</span>
-  ) : (
-    <span class="good">{text} less</span>
+  return (
+    <span class={amount > 0 ? "bad" : "good"}>
+      {text} {amount > 0 ? "more" : "less"} than {than}
+    </span>
   );
 }
 
-function Select({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  readonly label: string;
-  readonly value: number;
-  readonly onChange: (value: number) => void;
-  readonly children: ComponentChildren;
-}) {
+function times(count: number): string {
+  return `${formatCount(count)} ${count === 1 ? "time" : "times"}`;
+}
+
+/** Where it's from, how often it mattered, and what it takes to be worth it. */
+function detailOf({ cap, capsHit, breakEvenRides }: FareCapResult): string {
+  const text = fareCapText(cap);
+  const preset = FARE_CAP_PRESETS.find(
+    (preset) => fareCapText(preset.cap) === text,
+  );
+  return [
+    ...(preset ? [`${preset.name}.`] : []),
+    ...(cap.cap === null
+      ? []
+      : [
+          cap.isPass
+            ? `You'd have bought it ${times(capsHit)}.`
+            : `You'd have reached it ${times(capsHit)}.`,
+        ]),
+    ...(breakEvenRides === null
+      ? []
+      : [
+          `It saves money from ${formatCount(breakEvenRides)} rides in ${formatCount(cap.days)} ${cap.days === 1 ? "day" : "days"}.`,
+        ]),
+  ].join(" ");
+}
+
+interface OptionProps {
+  readonly name: string;
+  readonly detail: string;
+  readonly cost: Cents;
+  readonly difference?: ComponentChildren;
+  readonly buttons?: ComponentChildren;
+  /** Under the rest of it. */
+  readonly children?: ComponentChildren;
+}
+
+function Option(props: OptionProps) {
+  const { name, detail, cost, difference, buttons, children } = props;
   return (
-    <label class="field">
-      <span>{label}</span>
-      <select
-        value={value}
-        onChange={({ currentTarget }) => {
-          onChange(Number(currentTarget.value));
-          // Choosing the same one again should work too.
-          currentTarget.value = String(value);
-        }}
-      >
-        {children}
-      </select>
-    </label>
+    <li>
+      <div class="option">
+        <div>
+          <strong>{name}</strong>
+          <p class="note">{detail}</p>
+        </div>
+        <div class="cost">
+          <strong>{formatMoney(cost)}</strong>
+          {difference}
+        </div>
+        <div class="option-buttons">{buttons}</div>
+      </div>
+      {children}
+    </li>
   );
 }
 
@@ -244,9 +207,8 @@ interface FareCapsProps {
 /** Compare what rides would have cost with other fares and caps, which can all be changed. */
 export function FareCaps({ summary, address, onChange }: FareCapsProps) {
   const { caps, rideChange } = address;
-  const [selected, setSelected] = useState(0);
-  const index = Math.min(selected, caps.length - 1);
-  const cap = caps[index];
+  /** Which one is being changed. */
+  const [open, setOpen] = useState<number | null>(null);
 
   const rides = useMemo(
     () => changeRides(summary.allRides, rideChange),
@@ -268,110 +230,106 @@ export function FareCaps({ summary, address, onChange }: FareCapsProps) {
     [summary],
   );
 
-  function add(cap: FareCap): void {
+  function add(cap: FareCap, isOpen: boolean): void {
     onChange({ caps: [...caps, cap] });
-    setSelected(caps.length);
+    setOpen(isOpen ? caps.length : null);
   }
 
   return (
     <section>
       <h2>Try other fares and caps</h2>
       <p>
-        What your subway and bus rides would have cost, without transfers, if
-        something else had always been the rule.{" "}
-        {rideChange === 0 ? "You averaged" : "With this change, you'd average"}{" "}
-        {formatRatio(rides.length * 7, summary.days)} rides a week.
+        What your {formatCount(rides.length)} subway and bus rides would have
+        cost if one of these had been the rule the whole time.
       </p>
-      <Table
-        label="Fares and caps"
-        columns={[
-          { header: "Cap" },
-          { header: "Fare" },
-          { header: "Cost", align: "right" },
-          { header: rideChange === 0 ? "Than you paid" : "Than the real caps" },
-          { header: "Per ride", align: "right" },
-          { header: "Reached", align: "right" },
-          { header: "Worth it from" },
-        ]}
-        rows={[
-          {
-            cells: [
-              <strong>
-                {rideChange === 0 ? "What you paid" : "Real caps"}
-              </strong>,
-              realFareRange,
-              formatMoney(real.fare),
-              "",
-              formatPerRide(real.fare, rides.length),
-              formatCount(real.weeksCapped),
-              "",
-            ],
-          },
-          ...results.map((result) => ({
-            cells: [
-              fareCapName(result.cap),
-              formatFares(result.fares),
-              formatMoney(result.cappedFare),
-              <Difference amount={result.cappedFare - real.fare} />,
-              formatPerRide(result.cappedFare, result.rides),
-              result.cap.cap === null ? "" : formatCount(result.capsHit),
-              result.breakEvenRides === null
-                ? ""
-                : `${formatCount(result.breakEvenRides)} rides in ${result.cap.days} ${result.cap.days === 1 ? "day" : "days"}`,
-            ],
-          })),
-        ]}
-      />
+      <ul class="options" aria-label="Fares and caps">
+        <Option
+          name={rideChange === 0 ? "What you paid" : "With the real fares"}
+          detail={`${realFareRange} a ride, with OMNY's cap at the time. You${rideChange === 0 ? "" : "'d have"} reached it ${times(real.weeksCapped)}.`}
+          cost={real.fare}
+        />
+        {results.map((result, i) => {
+          const name = fareCapDescription(result.cap);
+          const isOpen = open === i;
+          return (
+            <Option
+              key={i}
+              name={name}
+              detail={detailOf(result)}
+              cost={result.cappedFare}
+              difference={
+                <Difference
+                  amount={result.cappedFare - real.fare}
+                  than={rideChange === 0 ? "you paid" : "the real fares"}
+                />
+              }
+              buttons={
+                <>
+                  {(result.cap.cap !== null || result.cap.fare !== null) && (
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-label={`${isOpen ? "Done changing" : "Change"} ${name}`}
+                      onClick={() => setOpen(isOpen ? null : i)}
+                    >
+                      {isOpen ? "Done" : "Change"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${name}`}
+                    onClick={() => {
+                      onChange({
+                        caps: caps.filter((_, other) => other !== i),
+                      });
+                      setOpen(null);
+                    }}
+                  >
+                    Remove
+                  </button>
+                </>
+              }
+            >
+              {isOpen && (
+                <Editor
+                  cap={result.cap}
+                  onChange={(changed) =>
+                    onChange({
+                      caps: caps.map((cap, other) =>
+                        other === i ? changed : cap,
+                      ),
+                    })
+                  }
+                />
+              )}
+            </Option>
+          );
+        })}
+      </ul>
       {results.some(({ cap }) => cap.isPass) && <p class="note">{PASS_NOTE}</p>}
 
-      <div class="fields">
-        {cap && (
-          <Select label="Change" value={index} onChange={setSelected}>
-            {caps.map((cap, i) => (
-              <option key={i} value={i}>
-                {fareCapText(cap)}
-              </option>
-            ))}
-          </Select>
-        )}
-        <Select
-          label="Add"
+      <label class="field add">
+        <span>Compare another</span>
+        <select
           value={-1}
-          onChange={(i) => add(FARE_CAP_PRESETS[i]?.cap ?? cap ?? NEW_CAP)}
+          onChange={({ currentTarget }) => {
+            const preset = FARE_CAP_PRESETS[Number(currentTarget.value)];
+            add(preset?.cap ?? NEW_CAP, preset === undefined);
+            // Choosing the same one again should work too.
+            currentTarget.value = "-1";
+          }}
         >
           <option value={-1} disabled>
             Choose one…
           </option>
+          <option value={FARE_CAP_PRESETS.length}>Make your own</option>
           {FARE_CAP_PRESETS.map(({ name, cap }, i) => (
             <option key={name} value={i}>
-              {name}: {fareCapText(cap)}
+              {name}: {fareCapDescription(cap)}
             </option>
           ))}
-          <option value={FARE_CAP_PRESETS.length}>Your own</option>
-        </Select>
-        {cap && (
-          <button
-            type="button"
-            onClick={() =>
-              onChange({ caps: caps.filter((_, i) => i !== index) })
-            }
-          >
-            Remove {fareCapName(cap)}
-          </button>
-        )}
-      </div>
-      {cap && (
-        <Editor
-          // Otherwise, a field would keep what was typed for another one.
-          key={index}
-          cap={cap}
-          onChange={(changed) =>
-            onChange({
-              caps: caps.map((cap, i) => (i === index ? changed : cap)),
-            })
-          }
-        />
-      )}
+        </select>
+      </label>
 
       <label class="slider">
         <span>
@@ -381,6 +339,7 @@ export function FareCaps({ summary, address, onChange }: FareCapsProps) {
               ? "The same"
               : `${Math.abs(rideChange)}% ${rideChange > 0 ? "more" : "fewer"} rides`}
           </strong>
+          , which is {formatRatio(rides.length * 7, summary.days)} a week
         </span>
         <input
           type="range"
@@ -397,8 +356,8 @@ export function FareCaps({ summary, address, onChange }: FareCapsProps) {
         <p class="note">
           This is only an estimate. It{" "}
           {rideChange > 0 ? "adds rides to" : "removes rides from"} the days you
-          rode, evenly, and compares to what the real caps would have cost for
-          them.
+          rode, evenly, and compares to what the real fares and caps would have
+          cost for them.
         </p>
       )}
       <p class="note">

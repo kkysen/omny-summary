@@ -210,16 +210,17 @@ test("fares and caps can be changed, and are in the address", async () => {
   const address = () => view.evaluate<string>("location.hash");
 
   expect(await address()).toBe("");
+  await clickButton("Change");
   await type("Cap ($)", "20.50");
-  await waitFor("document.body.innerText.includes('$20.50/7 days')");
+  await waitForText("$2.90 fare, $20.50/7 days");
   const before = await costs();
   // Nothing changes while it's empty.
   await type("Cap ($)", "");
   await Bun.sleep(50);
   expect(await costs()).toBe(before);
 
-  await type("Add", "3");
-  await waitForText("Remove no cap");
+  await type("Compare another", "3");
+  await waitForText("Real fares, no cap");
   await waitFor("location.hash.includes('no+cap')");
   expect(decodeURIComponent(await address()).replaceAll("+", " ")).toBe(
     "#cap=$20.50/7 days at $2.90&cap=$132/30 days at $2.90&cap=$35/7 days at $3.00&cap=no cap",
@@ -235,6 +236,12 @@ test("fares and caps can be changed, and are in the address", async () => {
   await clickButton("Try it with made-up data");
   await waitForText("Try other fares and caps");
   expect(await costs()).toBe(shown);
+
+  // Each one has its own button, so the last is the one added.
+  await view.evaluate(
+    "[...document.querySelectorAll('.option button')].at(-1).click()",
+  );
+  await waitFor("!location.hash.includes('no+cap')");
 
   await view.evaluate(`(() => {
     const slider = document.querySelector("[type=range]");

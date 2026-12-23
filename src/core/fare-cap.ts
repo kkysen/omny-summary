@@ -40,10 +40,10 @@ export interface FareCapPreset {
 
 /** Real choices, now or in the past. */
 export const FARE_CAP_PRESETS: readonly FareCapPreset[] = [
-  { name: "Since 2026", cap: { days: 7, cap: 3500, fare: 300 } },
-  { name: "2023 to 2025", cap: { days: 7, cap: 3400, fare: 290 } },
+  { name: "OMNY since 2026", cap: { days: 7, cap: 3500, fare: 300 } },
+  { name: "OMNY from 2023 to 2025", cap: { days: 7, cap: 3400, fare: 290 } },
   {
-    name: "2022 to 2023",
+    name: "OMNY from 2022 to 2023",
     cap: { days: 7, cap: 3300, fare: 275, fromMonday: true },
   },
   { name: "No cap", cap: { days: 7, cap: null, fare: null } },

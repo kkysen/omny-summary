@@ -86,20 +86,20 @@ Future card
   Per subway or bus ride  $2.64
 
 Fare caps
-  Cap            Fare         Reached  Per ride   Cost  vs. paid
-  What you paid  $2.90–$3.00        0     $2.93  $8.80
-  $34/7 days     $2.90              0     $2.90  $8.70    -$0.10
-  $132/30 days   $2.90              0     $2.90  $8.70    -$0.10
-  $35/7 days     $3.00              0     $3.00  $9.00    +$0.20
-  $5/30 days     $2.90–$3.00        1     $2.63  $7.90    -$0.90
+  Fare and cap              Reached  Per ride   Cost  vs. paid
+  What you paid                   0     $2.93  $8.80
+  $2.90 fare, $34/7 days          0     $2.90  $8.70    -$0.10
+  $2.90 fare, $132/30 days        0     $2.90  $8.70    -$0.10
+  $3 fare, $35/7 days             0     $3.00  $9.00    +$0.20
+  Real fares, $5/30 days          1     $2.63  $7.90    -$0.90
 
   What your subway and bus rides would have cost with other caps, without transfers.
 
-  Cap           Fare   Worth it from
-  $34/7 days    $2.90  12 rides in 7 days
-  $132/30 days  $2.90  46 rides in 30 days
-  $35/7 days    $3.00  12 rides in 7 days
-  $5/30 days    $3.00  2 rides in 30 days
+  Fare and cap              Worth it from
+  $2.90 fare, $34/7 days    12 rides in 7 days
+  $2.90 fare, $132/30 days  46 rides in 30 days
+  $3 fare, $35/7 days       12 rides in 7 days
+  Real fares, $5/30 days    2 rides in 30 days
 
   You averaged 5.3 rides a week.
 "
@@ -597,18 +597,18 @@ exports[`--json 1`] = `
 
 exports[`--fare-cap presets and --ride-change 1`] = `
 "Fare caps
-  Cap                     Fare         Reached  Per ride     Cost  vs. real caps
-  Real caps               $2.90–$3.00        0     $2.95   $11.80
-  $34/7 days              $2.90              0     $2.90   $11.60         -$0.20
-  $132/30 days            $2.90              0     $2.90   $11.60         -$0.20
-  $35/7 days              $3.00              0     $3.00   $12.00         +$0.20
-  $33/7 days from Monday  $2.75              0     $2.75   $11.00         -$0.80
-  no cap                  $2.90–$3.00              $2.95   $11.80          $0.00
-  $17.50/7 days           $1.50              0     $1.50    $6.00         -$5.80
-  $34/7-day pass          $2.90              1     $8.50   $34.00        +$22.20
-  $132/30-day pass        $2.90              1    $33.00  $132.00       +$120.20
-  $33/7-day pass          $2.75              1     $8.25   $33.00        +$21.20
-  $127/30-day pass        $2.75              1    $31.75  $127.00       +$115.20
+  Fare and cap                        Reached  Per ride     Cost  vs. real caps
+  Real fares and caps                       0     $2.95   $11.80
+  $2.90 fare, $34/7 days                    0     $2.90   $11.60         -$0.20
+  $2.90 fare, $132/30 days                  0     $2.90   $11.60         -$0.20
+  $3 fare, $35/7 days                       0     $3.00   $12.00         +$0.20
+  $2.75 fare, $33/7 days from Monday        0     $2.75   $11.00         -$0.80
+  Real fares, no cap                              $2.95   $11.80          $0.00
+  $1.50 fare, $17.50/7 days                 0     $1.50    $6.00         -$5.80
+  $34/7-day pass                            1     $8.50   $34.00        +$22.20
+  $132/30-day pass                          1    $33.00  $132.00       +$120.20
+  $33/7-day pass                            1     $8.25   $33.00        +$21.20
+  $127/30-day pass                          1    $31.75  $127.00       +$115.20
 
   What your subway and bus rides would have cost with other caps, without transfers.
 
@@ -616,16 +616,16 @@ exports[`--fare-cap presets and --ride-change 1`] = `
 
   This is an estimate for 100% more rides, spread evenly over the days you rode.
 
-  Cap                     Fare   Worth it from
-  $34/7 days              $2.90  12 rides in 7 days
-  $132/30 days            $2.90  46 rides in 30 days
-  $35/7 days              $3.00  12 rides in 7 days
-  $33/7 days from Monday  $2.75  13 rides in 7 days
-  $17.50/7 days           $1.50  12 rides in 7 days
-  $34/7-day pass          $2.90  12 rides in 7 days
-  $132/30-day pass        $2.90  46 rides in 30 days
-  $33/7-day pass          $2.75  13 rides in 7 days
-  $127/30-day pass        $2.75  47 rides in 30 days
+  Fare and cap                        Worth it from
+  $2.90 fare, $34/7 days              12 rides in 7 days
+  $2.90 fare, $132/30 days            46 rides in 30 days
+  $3 fare, $35/7 days                 12 rides in 7 days
+  $2.75 fare, $33/7 days from Monday  13 rides in 7 days
+  $1.50 fare, $17.50/7 days           12 rides in 7 days
+  $34/7-day pass                      12 rides in 7 days
+  $132/30-day pass                    46 rides in 30 days
+  $33/7-day pass                      13 rides in 7 days
+  $127/30-day pass                    47 rides in 30 days
 
   That averages 14.0 rides a week.
 "

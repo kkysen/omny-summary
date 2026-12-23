@@ -7,6 +7,7 @@ import {
 } from "../src/core/fare-cap.ts";
 import {
   FARE_CAP_EXAMPLES,
+  fareCapDescription,
   fareCapText,
   parseFareCap,
 } from "../src/display/fare-cap-text.ts";
@@ -22,11 +23,20 @@ test("a cap's text can be read again", () => {
   const caps = [...FARE_CAP_PRESETS.map(({ cap }) => cap), ...OTHERS];
   for (const cap of caps) {
     expect(parseFareCap(fareCapText(cap))).toEqual(cap);
+    // A pass is shown without the fare.
+    expect(parseFareCap(fareCapDescription(cap))).toEqual(
+      cap.isPass ? { ...cap, fare: null } : cap,
+    );
   }
   expect(OTHERS.map(fareCapText)).toEqual([
     "$10.50/1 day",
     "$60/14-day pass from Monday at $2.95",
     "no cap at $3.00",
+  ]);
+  expect(OTHERS.map(fareCapDescription)).toEqual([
+    "Real fares, $10.50/1 day",
+    "$60/14-day pass from Monday",
+    "$3 fare, no cap",
   ]);
   for (const example of FARE_CAP_EXAMPLES) {
     expect(parseFareCap(example)).not.toBeNull();
@@ -43,6 +53,8 @@ test.each([
   "$5/7 days at 3",
   "$5/7 days at $0.00",
   "$5.5/7 days",
+  "$0 fare, $5/7 days",
+  "$3 fare, $5/7 days at $3.00",
 ])("not a cap: %j", (text) => {
   expect(parseFareCap(text)).toBeNull();
 });
