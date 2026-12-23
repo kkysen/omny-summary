@@ -73,7 +73,7 @@ interface TrendsSectionProps {
 export function TrendsSection(props: TrendsSectionProps) {
   const { summary, address, onChange } = props;
   const { weekStart } = address;
-  const [unit, setUnit] = useState<TrendUnit>("month");
+  const [unit, setUnit] = useState<TrendUnit>("week");
   const points = useMemo(
     () => trends(summary, unit, weekStart),
     [summary, unit, weekStart],

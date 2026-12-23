@@ -88,6 +88,13 @@ function clickButton(name: string): Promise<unknown> {
   );
 }
 
+function chooseUnit(name: string): Promise<unknown> {
+  return view.evaluate(
+    `[...document.querySelectorAll("label:has([name=unit])")]
+      .find((label) => label.textContent === ${JSON.stringify(name)}).click()`,
+  );
+}
+
 async function drop(files: Record<string, string | Uint8Array>): Promise<void> {
   const encoded = Object.entries(files).map(([name, contents]) => [
     name,
@@ -120,6 +127,7 @@ test("dropping in files shows the summary, and lists the bad ones", async () => 
 });
 
 test("the arrow keys move between a graph's columns", async () => {
+  await chooseUnit("By month");
   await view.evaluate(
     "document.querySelector('.column[tabindex=\"0\"]').focus()",
   );
@@ -269,7 +277,7 @@ test("weeks can be graphed, starting on any day", async () => {
   await load();
   await clickButton("Try it with made-up data");
   await waitForText("Over time");
-  await view.evaluate("document.querySelector('[name=unit]').click()");
+  // It's the default.
   await waitForText("Weeks start on");
   const last = () =>
     view.evaluate<string>(
@@ -412,7 +420,7 @@ test.each([320, 390, 1000])(
     await view.evaluate(
       "document.querySelectorAll('details').forEach((details) => { details.open = true; })",
     );
-    await waitFor("document.querySelectorAll('.chart svg').length === 9");
+    await waitFor("document.querySelectorAll('.chart svg').length === 8");
     const pageWidth = () =>
       view.evaluate<number>("document.documentElement.scrollWidth");
     expect(await pageWidth()).toBeLessThanOrEqual(width);
