@@ -1,17 +1,23 @@
+import { cardsIn } from "../core/cards.ts";
 import type { FareCapResult } from "../core/fare-cap.ts";
 import { fareOn } from "../core/fares.ts";
 import type { Cents } from "../core/money.ts";
+import { countByHour } from "../core/ride-times.ts";
 import {
   type Count,
   futureCardSavings,
   type Summary,
 } from "../core/summary.ts";
-import { dateOf } from "../core/time.ts";
+import { dateOf, type LocalDate } from "../core/time.ts";
 import type { realFares, WeeklyCapDifference } from "../core/weekly-cap.ts";
+import { currentWeekNote, untilFreeText } from "../display/current-week.ts";
+import { splitCostText } from "../display/cards.ts";
 import { fareCapName, PASS_NOTE } from "../display/fare-cap-text.ts";
 import {
+  cardName,
   formatCount,
   formatDate,
+  formatHour,
   formatFares,
   formatMoney,
   formatPercent,
@@ -19,6 +25,7 @@ import {
   formatRatio,
   formatTime,
   modeName,
+  WEEKDAYS,
 } from "../display/format.ts";
 import { type Column, Layout, type Output, type Row } from "./layout.ts";
 import { type TrendChoice, type Trends, trendsText } from "./trends-text.ts";
@@ -237,6 +244,85 @@ function weeklyCap(layout: Layout, summary: Summary): string {
   );
 }
 
+function currentWeek(
+  layout: Layout,
+  summary: Summary,
+  today: LocalDate,
+): string {
+  const { currentWeeks } = summary;
+  return layout.section(
+    "This week's cap",
+    currentWeeks.length === 0
+      ? []
+      : layout.table(
+          [
+            LABEL,
+            { header: "Spent", align: "right" },
+            { header: "Cap", align: "right" },
+            { header: "Until free", align: "right" },
+            { header: "Last day" },
+          ],
+          currentWeeks.map((week) => ({
+            cells: [
+              cardName(week.card),
+              formatMoney(week.spent),
+              formatMoney(week.cap),
+              week.ridesUntilFree === 0
+                ? layout.style("green", untilFreeText(week))
+                : untilFreeText(week),
+              formatDate(week.end),
+            ],
+          })),
+        ),
+    layout.note(currentWeekNote(summary, today)),
+  );
+}
+
+function rideTimes(layout: Layout, summary: Summary): string {
+  return layout.section(
+    "When you ride",
+    layout.heatmap(
+      countByHour(summary.rides).map((values, day) => ({
+        label: WEEKDAYS[day] ?? "",
+        values,
+      })),
+      formatHour,
+    ),
+    layout.note("Subway and bus rides, without transfers."),
+  );
+}
+
+/** Only if there's more than one card. */
+function cards(layout: Layout, summary: Summary): string[] {
+  const { cards, splitCost } = cardsIn(summary);
+  if (cards.length < 2) {
+    return [];
+  }
+  return [
+    layout.section(
+      "By card",
+      layout.table(
+        [
+          { header: "" },
+          { header: "Rides", align: "right" },
+          { header: "Capped", align: "right" },
+          { header: "Paid", align: "right" },
+        ],
+        cards.map(({ card, rides, weeksCapped, totalFare }) => ({
+          cells: [
+            cardName(card),
+            formatCount(rides),
+            formatCount(weeksCapped),
+            formatMoney(totalFare),
+          ],
+          bar: totalFare,
+        })),
+      ),
+      layout.note(splitCostText(splitCost)),
+    ),
+  ];
+}
+
 function futureCard(layout: Layout, summary: Summary): string {
   const saved = futureCardSavings(summary);
   const combined = saved + summary.fareCapSaved;
@@ -354,6 +440,7 @@ function fareCaps(
 }
 
 export interface SummaryOptions {
+  readonly today: LocalDate;
   readonly futureCard: boolean;
   /** With the rides changed by `rideChange`. */
   readonly fareCaps: readonly FareCapResult[];
@@ -375,7 +462,10 @@ export function summaryText(
     overview(layout, summary),
     rides(layout, summary),
     money(layout, summary),
+    rideTimes(layout, summary),
+    ...cards(layout, summary),
     ...trendsText(layout, options.trends, options.shownTrends),
+    currentWeek(layout, summary, options.today),
     weeklyCap(layout, summary),
     ...(options.futureCard ? [futureCard(layout, summary)] : []),
     fareCaps(layout, summary, options),

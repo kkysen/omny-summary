@@ -28,6 +28,11 @@ export function formatTime(time: LocalTime): string {
   return `${formatDate(dateOf(time))} ${hour12}:${time.slice(14, 16)} ${hour < 12 ? "AM" : "PM"}`;
 }
 
+/** For a sentence, where nothing has to line up. */
+export function formatTimeInText(time: LocalTime): string {
+  return formatTime(time).replace("  ", " ");
+}
+
 export function formatCount(count: number): string {
   return count.toLocaleString("en-US");
 }
@@ -63,6 +68,18 @@ export function formatRatio(part: number, total: number): string {
   return total === 0
     ? "n/a"
     : (divideRounded(part * 10, total) / 10).toFixed(1);
+}
+
+export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** `12 AM` to `11 PM`. */
+export function formatHour(hour: number): string {
+  return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/** Without the whole number, since what's shown can end up in a screenshot. */
+export function cardName(card: string): string {
+  return `Card ending in ${card.slice(-4)}`;
 }
 
 /** OMNY calls some modes something else. */

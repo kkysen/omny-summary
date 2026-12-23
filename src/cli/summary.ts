@@ -6,7 +6,12 @@ import {
   simulateFareCap,
 } from "../core/fare-cap.ts";
 import { summarize } from "../core/summary.ts";
-import { type LocalDate, parseLocalDate } from "../core/time.ts";
+import {
+  dateOf,
+  type LocalDate,
+  newYorkTime,
+  parseLocalDate,
+} from "../core/time.ts";
 import { trends } from "../core/trends.ts";
 import { realFares } from "../core/weekly-cap.ts";
 import {
@@ -132,6 +137,7 @@ export const summaryCommand: Command = async (args, output) => {
   );
   const options = {
     futureCard: values["future-card"],
+    today: dateOf(newYorkTime(Date.now())),
     fareCaps,
     rideChange,
     changedFares: rideChange === 0 ? null : realFares(changedRides, range),

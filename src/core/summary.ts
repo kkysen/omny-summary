@@ -1,4 +1,5 @@
 import { combineTrips, coveredPeriods } from "./combine.ts";
+import { coveredUntil } from "./coverage.ts";
 import type { Export, Trip } from "./export.ts";
 import { fareOn } from "./fares.ts";
 import { type Cents, divideRounded, sum } from "./money.ts";
@@ -7,13 +8,18 @@ import {
   dateOf,
   type DateRange,
   daysBetween,
+  earlier,
+  endOf,
   isInRange,
   limitPeriod,
+  type LocalTime,
   type Period,
 } from "./time.ts";
 import {
   capReachedDates,
   checkWeeklyCaps,
+  type CurrentWeek,
+  currentWeeks,
   type WeeklyCapCheck,
 } from "./weekly-cap.ts";
 
@@ -48,6 +54,10 @@ export interface Summary {
   readonly weeksCapped: number;
   readonly fareCapSaved: Cents;
   readonly weeklyCapCheck: WeeklyCapCheck;
+  /** The end of the newest export, or of the range if that's earlier. */
+  readonly asOf: LocalTime;
+  /** The weeks in progress at `asOf`. */
+  readonly currentWeeks: readonly CurrentWeek[];
 }
 
 export class NoTripsError extends Error {
@@ -98,10 +108,13 @@ export function summarize(
 ): Summary {
   const allTrips = combineTrips(exports);
   const trips = allTrips.filter(({ time }) => isInRange(range, time));
-  if (trips.length === 0) {
+  const lastTrip = trips.at(-1);
+  if (!lastTrip) {
     throw new NoTripsError(range);
   }
   const allPeriods = coveredPeriods(exports);
+  const until = coveredUntil(exports) ?? lastTrip.time;
+  const asOf = range.to ? earlier(until, endOf(range.to)) : until;
   const periods = allPeriods.flatMap(
     (period) => limitPeriod(period, range) ?? [],
   );
@@ -131,6 +144,8 @@ export function summarize(
     weeksCapped: capReachedDates(rides).length,
     fareCapSaved: uncappedFareOf(rides) - rideFare,
     weeklyCapCheck: checkWeeklyCaps(allRides, allPeriods, range),
+    asOf,
+    currentWeeks: currentWeeks(allRides, allPeriods, asOf),
   };
 }
 

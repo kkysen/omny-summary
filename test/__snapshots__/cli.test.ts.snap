@@ -31,6 +31,35 @@ Money
   Without the cap          $17.30
   Per subway or bus ride    $2.93
 
+When you ride
+  Hour   Mon  Tue  Wed  Thu  Fri  Sat  Sun
+  12 AM    0    0    0    0    0    1    0
+  1 AM     0    0    0    0    0    0    0
+  2 AM     0    0    0    0    0    0    0
+  3 AM     0    0    0    0    0    0    0
+  4 AM     0    0    0    0    0    0    0
+  5 AM     0    0    0    0    0    0    0
+  6 AM     0    0    0    0    0    0    0
+  7 AM     0    0    0    0    0    0    0
+  8 AM     0    0    0    0    0    0    0
+  9 AM     0    0    0    0    0    0    0
+  10 AM    0    0    0    0    0    0    0
+  11 AM    0    0    0    0    0    0    0
+  12 PM    0    0    0    0    0    0    1
+  1 PM     0    0    0    0    0    0    0
+  2 PM     1    0    0    0    0    0    0
+  3 PM     0    0    0    0    0    0    0
+  4 PM     0    0    0    0    0    0    0
+  5 PM     0    0    0    0    0    0    0
+  6 PM     0    0    0    0    0    0    0
+  7 PM     0    0    0    0    0    0    0
+  8 PM     0    0    0    0    0    0    0
+  9 PM     0    0    0    0    0    0    0
+  10 PM    0    0    0    0    0    0    0
+  11 PM    0    0    0    0    0    0    0
+
+  Subway and bus rides, without transfers.
+
 Over time
   Year   Days  Rides  Capped  Saved  Per ride    Paid
   2025*     1      1       0  $0.00     $2.90  $11.40
@@ -41,6 +70,9 @@ Over time
   Jan 2026*     4      2       0  $0.00     $2.95   $5.90
 
   * Only some of its days have data.
+
+This week's cap
+  As of Jan 10, 2026 12:00 AM, no week was in progress. The next ride starts one.
 
 Weekly cap
   Weeks capped       0
@@ -75,6 +107,17 @@ Fare caps
 
 exports[`--json 1`] = `
 {
+  "asOf": "2026-01-10 00:00:00",
+  "cards": [
+    {
+      "card": 1,
+      "rides": 3,
+      "totalFare": 1730,
+      "trips": 4,
+      "weeksCapped": 0,
+    },
+  ],
+  "currentWeeks": [],
   "days": 4,
   "fareCaps": [
     {
@@ -221,6 +264,191 @@ exports[`--json 1`] = `
   "rideChangePercent": 0,
   "rideFare": 880,
   "rides": 3,
+  "ridesByWeekdayAndHour": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ],
+    [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ],
+  ],
+  "splitCardCost": 0,
   "subwayAndBusTrips": 3,
   "totalFare": 1730,
   "trips": 4,

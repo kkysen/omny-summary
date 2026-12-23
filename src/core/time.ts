@@ -71,6 +71,10 @@ export function startOf(date: LocalDate): LocalTime {
   return `${date} 00:00:00` as LocalTime;
 }
 
+export function endOf(date: LocalDate): LocalTime {
+  return `${date} 23:59:59` as LocalTime;
+}
+
 /** New York's offset from UTC when `date` starts, like `-04:00`. */
 export function offsetAtStartOf(date: LocalDate): "-04:00" | "-05:00" {
   const summer = asUtc(date) + 4 * 60 * 60 * 1000;

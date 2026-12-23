@@ -1,5 +1,5 @@
 import type { Cents } from "./money.ts";
-import { daysBetween, type LocalDate, weekday } from "./time.ts";
+import { addDays, type LocalDate, weekday } from "./time.ts";
 
 export interface FareRules {
   readonly start: LocalDate;
@@ -51,6 +51,10 @@ export function fareOn(date: LocalDate): Cents {
 
 /** If `date` is in the weekly cap's week whose first ride is on `first`. */
 export function isInWeek(first: LocalDate, date: LocalDate): boolean {
+  return date <= lastDayOfWeek(first);
+}
+
+export function lastDayOfWeek(first: LocalDate): LocalDate {
   const days = fareRulesOn(first).mondayWeeks ? 7 - weekday(first) : 7;
-  return daysBetween(first, date) < days;
+  return addDays(first, days - 1);
 }

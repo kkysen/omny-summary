@@ -36,6 +36,15 @@ export interface ChartColumn {
   readonly group: string;
 }
 
+export interface HeatmapRow {
+  readonly label: string;
+  /** One for each hour. */
+  readonly values: readonly number[];
+}
+
+/** From the fewest to the most. */
+const SHADES = ["░", "▒", "▓", "█"];
+
 const INDENT = "  ";
 const GAP = "  ";
 const MIN_BAR_WIDTH = 8;
@@ -158,6 +167,55 @@ export class Layout {
         ? [this.style("dim", line("", labels))]
         : []),
       this.style("dim", line("", groupLabels(columns, width))),
+    ];
+  }
+
+  /**
+   * A shaded cell for each hour of each row, and how many the darkest means,
+   * or a table of the numbers if it isn't a terminal.
+   */
+  heatmap(rows: readonly HeatmapRow[], hourName: (hour: number) => string) {
+    const width = this.output.width;
+    if (width === null) {
+      return this.table(
+        [
+          { header: "Hour" },
+          ...rows.map(({ label }) => ({
+            header: label,
+            align: "right" as const,
+          })),
+        ],
+        Array.from({ length: 24 }, (_, hour) => ({
+          cells: [
+            hourName(hour),
+            ...rows.map(({ values }) => String(values[hour] ?? 0)),
+          ],
+        })),
+      );
+    }
+    const labelWidth = Math.max(...rows.map(({ label }) => label.length));
+    const left = INDENT.length + labelWidth + GAP.length;
+    const cellWidth = left + 24 * 2 <= width ? 2 : 1;
+    const max = Math.max(1, ...rows.flatMap(({ values }) => values));
+    const shade = (value: number) =>
+      value === 0
+        ? "·".padEnd(cellWidth)
+        : (SHADES[Math.ceil((value / max) * SHADES.length) - 1] ?? "").repeat(
+            cellWidth,
+          );
+    // Every 6 hours, which is as many as always fit.
+    const axis = [0, 6, 12, 18]
+      .map((hour) => hourName(hour).padEnd(6 * cellWidth))
+      .join("");
+    return [
+      this.style("dim", (" ".repeat(left) + axis).trimEnd()),
+      ...rows.map(
+        ({ label, values }) =>
+          INDENT +
+          pad(label, labelWidth) +
+          GAP +
+          this.style("cyan", values.map(shade).join("").trimEnd()),
+      ),
     ];
   }
 

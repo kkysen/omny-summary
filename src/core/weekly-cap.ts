@@ -1,5 +1,5 @@
 import type { Trip } from "./export.ts";
-import { fareOn, fareRulesOn, isInWeek } from "./fares.ts";
+import { fareOn, fareRulesOn, isInWeek, lastDayOfWeek } from "./fares.ts";
 import { type Cents, sum } from "./money.ts";
 import {
   ALL_DATES,
@@ -8,6 +8,7 @@ import {
   daysBetween,
   isInRange,
   type LocalDate,
+  type LocalTime,
   type Period,
 } from "./time.ts";
 
@@ -166,40 +167,112 @@ function skipPartialWeek(
   return firstChecked === -1 ? [] : rides.slice(firstChecked);
 }
 
-function findDifferences(rides: readonly Trip[]): WeeklyCapDifference[] {
-  const differences: WeeklyCapDifference[] = [];
+interface Week {
+  readonly rides: readonly Trip[];
+  /** When the capped week after it started, if OMNY left these rides out of it. */
+  readonly countedFrom: LocalDate | null;
+}
+
+/** Split one card's rides into weeks, starting where OMNY's charges say that they did. */
+function splitWeeks(rides: readonly Trip[]): Week[] {
+  const weeks: Week[] = [];
   let rest = rides;
   while (rest[0]) {
-    const week = firstWeek(rest);
-    if (matchesWeeklyCap(week)) {
-      rest = rest.slice(week.length);
-      continue;
-    }
-
-    // See if the charges fit a capped week that started on a later ride.
-    const skipped = week.findIndex(
-      (_, i) => i > 0 && isCappedWeek(firstWeek(rest.slice(i))),
-    );
-    const cappedStart = rest[skipped];
-    if (cappedStart) {
-      differences.push({
-        kind: "uncounted",
-        rides: week.slice(0, skipped),
-        weekStart: dateOf(cappedStart.time),
-      });
-      rest = rest.slice(skipped);
-      continue;
-    }
-
-    const weekStart = dateOf(rest[0].time);
-    for (const { ride, expected } of weeklyCapFares(week)) {
-      if (ride.fare !== expected) {
-        differences.push({ kind: "different fare", ride, expected, weekStart });
+    let week = firstWeek(rest);
+    let countedFrom: LocalDate | null = null;
+    if (!matchesWeeklyCap(week)) {
+      // See if the charges fit a capped week that started on a later ride.
+      const skipped = week.findIndex(
+        (_, i) => i > 0 && isCappedWeek(firstWeek(rest.slice(i))),
+      );
+      const cappedStart = rest[skipped];
+      if (cappedStart) {
+        week = week.slice(0, skipped);
+        countedFrom = dateOf(cappedStart.time);
       }
     }
+    weeks.push({ rides: week, countedFrom });
     rest = rest.slice(week.length);
   }
-  return differences;
+  return weeks;
+}
+
+function findDifferences(rides: readonly Trip[]): WeeklyCapDifference[] {
+  return splitWeeks(rides).flatMap(
+    ({ rides: week, countedFrom }): WeeklyCapDifference[] => {
+      const [first] = week;
+      if (!first) {
+        return [];
+      }
+      if (countedFrom !== null) {
+        return [{ kind: "uncounted", rides: week, weekStart: countedFrom }];
+      }
+      const weekStart = dateOf(first.time);
+      return weeklyCapFares(week)
+        .filter(({ ride, expected }) => ride.fare !== expected)
+        .map(({ ride, expected }) => ({
+          kind: "different fare",
+          ride,
+          expected,
+          weekStart,
+        }));
+    },
+  );
+}
+
+/** A card's progress toward the cap in a week that isn't over. */
+export interface CurrentWeek {
+  /** Its transit account number, so only show the end of it. */
+  readonly card: string;
+  readonly start: LocalDate;
+  /** The last day of the week. */
+  readonly end: LocalDate;
+  readonly rides: number;
+  readonly spent: Cents;
+  readonly cap: Cents;
+  /** How many more rides cost something before they're free. The last can be for less than the full fare. */
+  readonly ridesUntilFree: number;
+}
+
+/** Each card's week in progress at `asOf`, for cards that have one. `periods` is what's covered. */
+export function currentWeeks(
+  rides: readonly Trip[],
+  periods: readonly Period[],
+  asOf: LocalTime,
+): CurrentWeek[] {
+  const period = periods.findLast(({ start }) => start <= asOf);
+  if (!period) {
+    return [];
+  }
+  return byCard(rides).flatMap((cardRides) => {
+    const inPeriod = cardRides.filter(
+      ({ time }) => time >= period.start && time <= asOf,
+    );
+    const checked = skipPartialWeek(inPeriod, period);
+    const week = splitWeeks(checked.length > 0 ? checked : inPeriod).at(-1);
+    const first = week?.rides[0];
+    const last = week?.rides.at(-1);
+    if (!week || !first || !last) {
+      return [];
+    }
+    const start = dateOf(first.time);
+    const { weeklyCap: cap, fare } = fareRulesOn(dateOf(last.time));
+    if (cap === null || !isInWeek(start, dateOf(asOf))) {
+      return [];
+    }
+    const spent = sum(week.rides.map((ride) => ride.fare));
+    return [
+      {
+        card: first.card,
+        start,
+        end: lastDayOfWeek(start),
+        rides: week.rides.length,
+        spent,
+        cap,
+        ridesUntilFree: Math.ceil(Math.max(0, cap - spent) / fare),
+      },
+    ];
+  });
 }
 
 /** The part of `difference` in the range, if there is any. */
