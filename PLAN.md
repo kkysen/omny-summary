@@ -13,11 +13,10 @@ Each stage works on its own and is committed in pieces, one commit per separate 
 Everything except Wrapped comes first.
 This has only what's left: remove a stage once it's done.
 
-| Stage | What                                              | Done when                                             |
-| ----- | ------------------------------------------------- | ----------------------------------------------------- |
-| 7     | [Fare and cap controls](#7-fare-and-cap-controls) | Changing a fare or cap updates the results right away |
-| 8     | [More in the summary](#8-more-in-the-summary)     | Cap progress and cards are in both                    |
-| 9     | [OMNY Wrapped](#9-omny-wrapped)                   | Both can show a year, defaulting to this year so far  |
+| Stage | What                                          | Done when                                            |
+| ----- | --------------------------------------------- | ---------------------------------------------------- |
+| 8     | [More in the summary](#8-more-in-the-summary) | Cap progress and cards are in both                   |
+| 9     | [OMNY Wrapped](#9-omny-wrapped)               | Both can show a year, defaulting to this year so far |
 
 ## What we know about OMNY
 
@@ -77,7 +76,7 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - `src/cli/`: arguments, files, and printing.
 - `src/web/`: the website, at <https://kkysen.github.io/omny-summary/>.
   - It's static, built with `bun run build`, and deployed by GitHub Actions from `main` once the checks pass.
-  - It uses Preact, since stage 7 needs many controls that update the page, and it's small.
+  - It uses Preact, since the fare and cap controls update the page a lot, and it's small.
   - **Files never leave the browser**, and the page says so.
     No analytics, and no requests to other sites with anything from the files.
     Its `Content-Security-Policy` blocks them too.
@@ -85,8 +84,11 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
     which open in the browser where the user is signed in.
     It can't see the downloads either, so progress comes from the files added.
     Don't build a server that handles OMNY sign-ins.
+  - Choices can be in its address, so they can be shared, but never anything from the files.
   - It has to work on phones, with a keyboard, and in light and dark mode.
   - Its tests run the built website in a real browser, with `Bun.WebView`.
+- A cap or pass has one text form, such as `$35/7 days at $3.00`,
+  which `--fare-cap`, the tables, and the website's address all use.
 - Money is whole cents, never floating-point dollars.
 - Times are New York local times without an offset, as in the newer exports.
   Don't use `Date` for them, since it would apply the computer's own time zone.
@@ -99,22 +101,6 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   Tests use made-up trips, which can be based on real ones:
   keep the patterns that matter, such as a week's order of rides and fares,
   but change the dates and times, and make up the card and reference numbers.
-
-## 7. Fare and cap controls
-
-Mostly for the website, with matching options in the CLI.
-
-- Change the fare, the cap, how many days it covers, and whether weeks start on Monday or the first ride.
-- Compare several choices next to each other: total cost, cost per ride, caps hit,
-  and how much would be saved or lost against what was actually paid.
-- Presets for real choices: each past fare and cap, no cap, Reduced Fare,
-  and the old 7-day and 30-day unlimited passes.
-- Show the break-even point: how many rides a week a cap or pass takes to be worth it.
-- Keep the choices in the URL so they can be shared, but never any ride data.
-- Last, a "what if I rode more or less" slider.
-  A different cap would change how someone rides, and it has to add or remove rides, so label it as an estimate.
-
-The CLI's `--future-card` savings and `--fare-cap` carry over too.
 
 ## 8. More in the summary
 

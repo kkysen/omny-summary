@@ -481,3 +481,73 @@ progress {
   height: 12px;
   accent-color: var(--data);
 }
+
+/* Controls */
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.field {
+  display: grid;
+  /* A long option in a list doesn't make it wider than the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field > span,
+.field > legend {
+  padding: 0 0 4px;
+  color: var(--text-dim);
+  font-size: 0.875rem;
+}
+
+input[type="number"],
+select {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+select {
+  width: 20em;
+}
+
+.field .choice {
+  min-height: 40px;
+}
+
+input[type="number"] {
+  width: 7em;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--bad);
+  outline-color: var(--bad);
+}
+
+.slider {
+  display: grid;
+  gap: 8px;
+  max-width: 500px;
+  margin-bottom: 12px;
+}
+
+.slider input {
+  width: 100%;
+  accent-color: var(--data);
+}

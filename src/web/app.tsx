@@ -9,6 +9,7 @@ import {
 import { summarize } from "../core/summary.ts";
 import { dateOf } from "../core/time.ts";
 import { formatCount, formatDate } from "../display/format.ts";
+import { useAddress } from "./address-bar.ts";
 import {
   type DroppedFile,
   droppedFiles,
@@ -292,6 +293,7 @@ function FileList({
 
 export function App() {
   const state = useFiles();
+  const [address, changeAddress] = useAddress();
   const { isExample, isRemembering } = state;
   const isOver = useDrop((files) => void files.then(state.add));
   const { files, exports } = useMemo(
@@ -385,7 +387,13 @@ export function App() {
         />
       )}
 
-      {summary && <SummaryView summary={summary} />}
+      {summary && (
+        <SummaryView
+          summary={summary}
+          address={address}
+          onChange={changeAddress}
+        />
+      )}
       {!summary && files.some(({ problem }) => problem === null) && (
         <p>There are no trips in these files.</p>
       )}

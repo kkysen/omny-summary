@@ -1,26 +1,19 @@
 import type { ComponentChildren } from "preact";
-import { useMemo } from "preact/hooks";
 
-import {
-  COMPARED_CAPS,
-  type FareCapResult,
-  simulateFareCap,
-} from "../core/fare-cap.ts";
-import { fareOn } from "../core/fares.ts";
 import type { Cents } from "../core/money.ts";
 import type { Count, Summary } from "../core/summary.ts";
-import { dateOf } from "../core/time.ts";
 import type { WeeklyCapDifference } from "../core/weekly-cap.ts";
 import {
   formatCount,
   formatDate,
-  formatFares,
   formatMoney,
   formatPercent,
   formatPerRide,
   formatTime,
   modeName,
 } from "../display/format.ts";
+import type { ChangeAddress, Address } from "./address.ts";
+import { FareCaps } from "./fare-caps.tsx";
 import { type Column, type Row, Table } from "./table.tsx";
 import { TrendsSection } from "./trends-section.tsx";
 
@@ -302,83 +295,19 @@ function WeeklyCap({ summary }: SectionProps) {
   );
 }
 
-function FareCaps({
-  summary,
-  results,
-}: SectionProps & { readonly results: readonly FareCapResult[] }) {
-  function row(
-    name: string,
-    fares: readonly Cents[],
-    cost: Cents,
-    saved: Cents,
-    capsHit: number,
-  ): Row {
-    return {
-      cells: [
-        name,
-        formatFares(fares),
-        formatCount(capsHit),
-        formatPerRide(cost, summary.rides.length),
-        formatMoney(cost),
-        <span class="good">{formatMoney(saved)}</span>,
-        formatPercent(saved, cost + saved),
-      ],
-      bar: saved,
-    };
-  }
-  return (
-    <section>
-      <h2>Fare caps</h2>
-      <p class="note">
-        What your subway and bus rides would have cost with other caps, without
-        transfers.
-      </p>
-      <Table
-        label="Fare caps"
-        columns={[
-          { header: "Cap" },
-          { header: "Fare" },
-          { header: "Reached", align: "right" },
-          { header: "Per ride", align: "right" },
-          { header: "Cost", align: "right" },
-          { header: "Saved", align: "right" },
-          NUMBER,
-        ]}
-        rows={[
-          row(
-            "What you paid",
-            summary.rides.map(({ time }) => fareOn(dateOf(time))),
-            summary.rideFare,
-            summary.fareCapSaved,
-            summary.weeksCapped,
-          ),
-          ...results.map(({ cap, fares, uncappedFare, cappedFare, capsHit }) =>
-            row(
-              `${formatMoney(cap.cap).replace(/\.00$/, "")}/${cap.days} days`,
-              fares,
-              cappedFare,
-              uncappedFare - cappedFare,
-              capsHit,
-            ),
-          ),
-        ]}
-      />
-    </section>
-  );
+interface SummaryViewProps extends SectionProps {
+  readonly address: Address;
+  readonly onChange: ChangeAddress;
 }
 
-export function SummaryView({ summary }: SectionProps) {
-  const results = useMemo(
-    () => COMPARED_CAPS.map((cap) => simulateFareCap(summary.allRides, cap)),
-    [summary],
-  );
+export function SummaryView({ summary, address, onChange }: SummaryViewProps) {
   return (
     <>
       <Overview summary={summary} />
       <TrendsSection summary={summary} />
       <Money summary={summary} />
       <WeeklyCap summary={summary} />
-      <FareCaps summary={summary} results={results} />
+      <FareCaps summary={summary} address={address} onChange={onChange} />
       <Rides summary={summary} />
     </>
   );

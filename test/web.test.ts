@@ -190,6 +190,61 @@ test("downloads are listed until their files are added", async () => {
   await waitForText(`${before - 1} downloads left.`);
 });
 
+test("fares and caps can be changed, and are in the address", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Try other fares and caps");
+  const costs = () =>
+    view.evaluate<string>(
+      "document.querySelector('[aria-label=\"Fares and caps\"]').innerText",
+    );
+  const type = (label: string, value: string) =>
+    view.evaluate(`(() => {
+      const field = [...document.querySelectorAll("label.field")]
+        .find((field) => field.innerText.startsWith(${JSON.stringify(label)}));
+      const input = field.querySelector("input, select");
+      input.value = ${JSON.stringify(value)};
+      const name = input.localName === "select" ? "change" : "input";
+      input.dispatchEvent(new Event(name, { bubbles: true }));
+    })()`);
+  const address = () => view.evaluate<string>("location.hash");
+
+  expect(await address()).toBe("");
+  await type("Cap ($)", "20.50");
+  await waitFor("document.body.innerText.includes('$20.50/7 days')");
+  const before = await costs();
+  // Nothing changes while it's empty.
+  await type("Cap ($)", "");
+  await Bun.sleep(50);
+  expect(await costs()).toBe(before);
+
+  await type("Add", "3");
+  await waitForText("Remove no cap");
+  await waitFor("location.hash.includes('no+cap')");
+  expect(decodeURIComponent(await address()).replaceAll("+", " ")).toBe(
+    "#cap=$20.50/7 days at $2.90&cap=$132/30 days at $2.90&cap=$35/7 days at $3.00&cap=no cap",
+  );
+
+  // The same link shows the same choices, but none of the files.
+  const link = await view.evaluate<string>("location.href");
+  const shown = await costs();
+  await view.navigate("about:blank");
+  await view.navigate(link);
+  await waitFor("document.querySelector('h1') !== null");
+  expect(await pageText()).not.toContain("example 1.csv");
+  await clickButton("Try it with made-up data");
+  await waitForText("Try other fares and caps");
+  expect(await costs()).toBe(shown);
+
+  await view.evaluate(`(() => {
+    const slider = document.querySelector("[type=range]");
+    slider.value = "-50";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await waitForText("This is only an estimate.");
+  await waitFor("location.hash.includes('rides=-50')");
+});
+
 test("the made-up data is replaced by the user's files", async () => {
   await load();
   await clickButton("Try it with made-up data");

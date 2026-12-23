@@ -23,5 +23,10 @@
   },
   "include": ["src", "test"],
   // These use the page, so they have their own.
-  "exclude": ["src/web/*.tsx", "src/web/dropped.ts", "src/web/storage.ts"]
+  "exclude": [
+    "src/web/*.tsx",
+    "src/web/dropped.ts",
+    "src/web/storage.ts",
+    "src/web/address-bar.ts"
+  ]
 }
