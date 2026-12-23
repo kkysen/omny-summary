@@ -75,12 +75,27 @@ test.each([
   [["summary"], "missing files to summarize"],
   [["summary", "new.zip", "--fare-cap", "$5"], 'invalid --fare-cap: "$5"'],
   [["summary", "new.zip", "--fare-cap", "$5/0 days"], "invalid --fare-cap"],
+  [["summary", "new.zip", "--from", "2026-02-30"], 'invalid --from: "2026-02'],
+  [["summary", "new.zip", "--to", "1/1/26"], 'invalid --to: "1/1/26"'],
+  [
+    ["summary", "new.zip", "--from", "2026-01-02", "--to", "2026-01-01"],
+    "--from 2026-01-02 is after --to 2026-01-01",
+  ],
   [["summary", "--oops"], "--oops"],
 ])("wrong arguments: %j", async (args, message) => {
   const { stdout, stderr, exitCode } = await omny(...args);
   expect(stderr).toContain(message);
   expect(stderr).toContain("omny --help");
   expect({ stdout, exitCode }).toEqual({ stdout: "", exitCode: 2 });
+});
+
+test("no trips between --from and --to", async () => {
+  const dates = ["--from", "2026-01-05", "--to", "2026-01-06"];
+  expect(await omny("summary", "new.zip", ...dates)).toEqual({
+    stdout: "",
+    stderr: "no trips in any export from 2026-01-05 to 2026-01-06\n",
+    exitCode: 1,
+  });
 });
 
 test("--help", async () => {

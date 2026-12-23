@@ -13,6 +13,14 @@ export interface Period {
   readonly end: LocalTime;
 }
 
+/** Both days are included. `null` is no limit. */
+export interface DateRange {
+  readonly from: LocalDate | null;
+  readonly to: LocalDate | null;
+}
+
+export const ALL_DATES: DateRange = { from: null, to: null };
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const NEW_YORK = new Intl.DateTimeFormat("en-US", {
@@ -82,6 +90,25 @@ export function parseTripTime(text: string): LocalTime | null {
 
 export function dateOf(time: LocalTime): LocalDate {
   return time.slice(0, 10) as LocalDate;
+}
+
+export function isInRange({ from, to }: DateRange, time: LocalTime): boolean {
+  const date = dateOf(time);
+  return (from === null || date >= from) && (to === null || date <= to);
+}
+
+/** The part of `period` in the range, or `null` if there isn't any. */
+export function limitPeriod(
+  period: Period,
+  { from, to }: DateRange,
+): Period | null {
+  const start = from
+    ? later(period.start, `${from} 00:00:00` as LocalTime)
+    : period.start;
+  const end = to
+    ? earlier(period.end, `${to} 23:59:59` as LocalTime)
+    : period.end;
+  return start <= end ? { start, end } : null;
 }
 
 /** How many days later `end` is than `start`. For times, this can have a fraction. */

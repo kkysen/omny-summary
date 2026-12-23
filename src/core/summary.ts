@@ -2,7 +2,15 @@ import { combineTrips, coveredPeriods } from "./combine.ts";
 import type { Export, Trip } from "./export.ts";
 import { fareOn } from "./fares.ts";
 import { type Cents, divideRounded, sum } from "./money.ts";
-import { dateOf, daysBetween, type Period } from "./time.ts";
+import {
+  ALL_DATES,
+  dateOf,
+  type DateRange,
+  daysBetween,
+  isInRange,
+  limitPeriod,
+  type Period,
+} from "./time.ts";
 import {
   checkWeeklyCaps,
   countWeeksCapped,
@@ -15,10 +23,14 @@ export interface Count<T> {
 }
 
 export interface Summary {
+  /** The dates that everything but `allRides` is limited to. */
+  readonly range: DateRange;
   /** Oldest first. */
   readonly trips: readonly Trip[];
   /** The trips on the subway and buses that the cap covers, without transfers. */
   readonly rides: readonly Trip[];
+  /** `rides` for every date, since caps can start before the range. */
+  readonly allRides: readonly Trip[];
   /** What the exports cover, oldest first. There are gaps between them. */
   readonly periods: readonly Period[];
   /** Without the gaps. */
@@ -41,8 +53,12 @@ export interface Summary {
 export class NoTripsError extends Error {
   override name = "NoTripsError";
 
-  constructor() {
-    super("no trips in any export");
+  constructor(range: DateRange) {
+    const limits = [
+      ...(range.from ? [` from ${range.from}`] : []),
+      ...(range.to ? [` to ${range.to}`] : []),
+    ];
+    super(`no trips in any export${limits.join("")}`);
   }
 }
 
@@ -67,25 +83,38 @@ function countValues<T>(values: readonly T[]): Count<T>[] {
     .sort((a, b) => b.count - a.count);
 }
 
-export function summarize(exports: readonly Export[]): Summary {
-  const trips = combineTrips(exports);
+function isRide(trip: Trip): boolean {
+  return isNyct(trip) && !isTransfer(trip);
+}
+
+export function summarize(
+  exports: readonly Export[],
+  range: DateRange = ALL_DATES,
+): Summary {
+  const allTrips = combineTrips(exports);
+  const trips = allTrips.filter(({ time }) => isInRange(range, time));
   if (trips.length === 0) {
-    throw new NoTripsError();
+    throw new NoTripsError(range);
   }
-  const periods = coveredPeriods(exports);
-  const nyctTrips = trips.filter(isNyct);
-  const rides = nyctTrips.filter((trip) => !isTransfer(trip));
+  const allPeriods = coveredPeriods(exports);
+  const periods = allPeriods.flatMap(
+    (period) => limitPeriod(period, range) ?? [],
+  );
+  const allRides = allTrips.filter(isRide);
+  const rides = trips.filter(isRide);
   const rideFare = sum(rides.map((ride) => ride.fare));
 
   return {
+    range,
     trips,
     rides,
+    allRides,
     periods,
     days: sum(
       periods.map(({ start, end }) => Math.round(daysBetween(start, end))),
     ),
     modes: countValues(trips.map((trip) => trip.mode)),
-    nyctTrips: nyctTrips.length,
+    nyctTrips: trips.filter(isNyct).length,
     productTypes: countValues(
       trips.map((trip) =>
         isTransfer(trip) ? FREE_TRANSFER : trip.productType,
@@ -97,7 +126,7 @@ export function summarize(exports: readonly Export[]): Summary {
     weeksCapped: countWeeksCapped(rides),
     fareCapSaved:
       sum(rides.map((ride) => fareOn(dateOf(ride.time)))) - rideFare,
-    weeklyCapCheck: checkWeeklyCaps(rides, periods),
+    weeklyCapCheck: checkWeeklyCaps(allRides, allPeriods, range),
   };
 }
 

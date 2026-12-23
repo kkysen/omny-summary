@@ -90,7 +90,6 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - Fit the terminal's width, and look right in light and dark ones.
 - Without a terminal, or with `$NO_COLOR` set, print plain text.
 - `--json` prints the data for other programs.
-- `--from` and `--to` limit the dates.
 
 ## 3. Organize the exports
 

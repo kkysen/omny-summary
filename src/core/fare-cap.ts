@@ -1,7 +1,14 @@
 import type { Trip } from "./export.ts";
 import { fareOn } from "./fares.ts";
 import type { Cents } from "./money.ts";
-import { dateOf, daysBetween, type LocalDate } from "./time.ts";
+import {
+  ALL_DATES,
+  dateOf,
+  type DateRange,
+  daysBetween,
+  isInRange,
+  type LocalDate,
+} from "./time.ts";
 import { byCard } from "./weekly-cap.ts";
 
 /** A cap that could have been used, to see what it would have cost. */
@@ -21,10 +28,14 @@ export interface FareCapResult {
   readonly capsHit: number;
 }
 
-/** What `rides`, oldest first and without transfers, would have cost with `cap`. */
+/**
+ * What `rides`, oldest first and without transfers, would have cost with `cap`.
+ * Only the ones in `range` are added up, but the ones before it can count toward the same cap.
+ */
 export function simulateFareCap(
   rides: readonly Trip[],
   cap: FareCap,
+  range: DateRange = ALL_DATES,
 ): FareCapResult {
   const fares = new Set<Cents>();
   let uncappedFare = 0;
@@ -43,6 +54,9 @@ export function simulateFareCap(
       const fare = cap.fare ?? fareOn(date);
       const charged = Math.min(fare, cap.cap - spent);
       spent += charged;
+      if (!isInRange(range, ride.time)) {
+        continue;
+      }
       fares.add(fare);
       uncappedFare += fare;
       cappedFare += charged;

@@ -6,6 +6,7 @@ import { type Export, ExportError, readExports } from "../core/export.ts";
 import { type FareCap, simulateFareCap } from "../core/fare-cap.ts";
 import { UnknownFareError } from "../core/fares.ts";
 import { NoTripsError, summarize } from "../core/summary.ts";
+import { type LocalDate, parseLocalDate } from "../core/time.ts";
 import { fareCapText, futureCardText, summaryText } from "./text.ts";
 
 const USAGE = `\
@@ -17,6 +18,8 @@ Summarize your OMNY trip history.
 They can overlap and be in any order, and a zip can have several exports in it.
 
 Options:
+  --from YYYY-MM-DD          Leave out trips before this day.
+  --to YYYY-MM-DD            Leave out trips after this day.
   --fare-cap '$123/45 days'  Also show what another cap would have cost,
                              using the fare on each trip's date.
                              Can be given more than once.
@@ -53,12 +56,27 @@ function parseFareCap(text: string): FareCap {
   return { days, cap, fare: null };
 }
 
+function parseDate(option: string, text: string | undefined): LocalDate | null {
+  if (text === undefined) {
+    return null;
+  }
+  const date = parseLocalDate(text);
+  if (date === null) {
+    throw new UsageError(
+      `invalid ${option}: ${JSON.stringify(text)}, expected a date like 2026-01-31`,
+    );
+  }
+  return date;
+}
+
 function parseArguments(args: string[]) {
   try {
     return parseArgs({
       args,
       allowPositionals: true,
       options: {
+        from: { type: "string" },
+        to: { type: "string" },
         "fare-cap": { type: "string", multiple: true, default: [] },
         "future-card": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
@@ -121,12 +139,20 @@ async function main(args: string[]): Promise<string> {
   }
   const otherCaps = values["fare-cap"].map(parseFareCap);
 
-  const summary = summarize(await readFiles(paths));
+  const range = {
+    from: parseDate("--from", values.from),
+    to: parseDate("--to", values.to),
+  };
+  if (range.from && range.to && range.from > range.to) {
+    throw new UsageError(`--from ${range.from} is after --to ${range.to}`);
+  }
+
+  const summary = summarize(await readFiles(paths), range);
   const capLines = (caps: readonly FareCap[]) =>
     caps
       .map(
         (cap) =>
-          `${fareCapText(summary, simulateFareCap(summary.rides, cap))}\n`,
+          `${fareCapText(summary, simulateFareCap(summary.allRides, cap, range))}\n`,
       )
       .join("");
   return [
