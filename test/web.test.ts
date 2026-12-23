@@ -266,6 +266,45 @@ test("the week, the hours, and the message to OMNY", async () => {
   );
 });
 
+test("Wrapped is a page of its own, for any year", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Try other fares and caps");
+  await view.evaluate(
+    "[...document.querySelectorAll('nav a')].find((a) => a.textContent === 'Wrapped').click()",
+  );
+  await waitForText("Your 2026");
+  expect(await pageText()).not.toContain("Try other fares and caps");
+  await view.evaluate(`(() => {
+    const year = document.querySelector(".year-choice");
+    year.value = "2025";
+    year.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await waitForText("Your exports are missing 49 days of 2025");
+  await waitFor("location.hash === '#page=wrapped&year=2025'");
+
+  // Nothing private is on the image unless it's turned on.
+  const label = () =>
+    view.evaluate<string>(
+      "document.querySelector('canvas').getAttribute('aria-label')",
+    );
+  const pixels = () =>
+    view.evaluate<string>("document.querySelector('canvas').toDataURL()");
+  expect(await label()).not.toMatch(/\$|:\d\d|busiest day/);
+  const before = await pixels();
+  await view.evaluate(
+    "document.querySelectorAll('.checks input').forEach((input) => input.click())",
+  );
+  await waitFor(
+    "document.querySelector('canvas').getAttribute('aria-label').includes('$')",
+  );
+  expect(await label()).toMatch(/busiest day.*:\d\d/);
+  expect(await pixels()).not.toBe(before);
+
+  await view.evaluate("history.back()");
+  await waitForText("Try other fares and caps");
+});
+
 test("the made-up data is replaced by the user's files", async () => {
   await load();
   await clickButton("Try it with made-up data");
@@ -287,9 +326,12 @@ test.each([320, 390, 1000])(
       "document.querySelectorAll('details').forEach((details) => { details.open = true; })",
     );
     await waitFor("document.querySelectorAll('.chart svg').length === 9");
-    expect(
-      await view.evaluate<number>("document.documentElement.scrollWidth"),
-    ).toBeLessThanOrEqual(width);
+    const pageWidth = () =>
+      view.evaluate<number>("document.documentElement.scrollWidth");
+    expect(await pageWidth()).toBeLessThanOrEqual(width);
+    await view.evaluate("location.hash = '#page=wrapped'");
+    await waitForText("Share it");
+    expect(await pageWidth()).toBeLessThanOrEqual(width);
   },
 );
 

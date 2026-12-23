@@ -35,14 +35,14 @@ interface SectionProps {
   readonly summary: Summary;
 }
 
-function Tile({
+export function Tile({
   name,
   value,
   children,
 }: {
   readonly name: string;
   readonly value: string;
-  readonly children: ComponentChildren;
+  readonly children?: ComponentChildren;
 }) {
   return (
     <div class="tile">

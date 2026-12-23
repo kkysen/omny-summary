@@ -26,8 +26,10 @@ import {
   loadFile,
 } from "./files.ts";
 import { forgetFiles, rememberedFiles, rememberFiles } from "./storage.ts";
+import { formatAddress, type Page } from "./address.ts";
 import { SummaryView } from "./summary-view.tsx";
 import { Table } from "./table.tsx";
+import { WrappedView } from "./wrapped-view.tsx";
 
 interface Files {
   readonly files: readonly LoadedFile[];
@@ -291,6 +293,11 @@ function FileList({
   );
 }
 
+const PAGES: readonly { readonly page: Page; readonly name: string }[] = [
+  { page: "summary", name: "Summary" },
+  { page: "wrapped", name: "Wrapped" },
+];
+
 export function App() {
   const state = useFiles();
   const [address, changeAddress] = useAddress();
@@ -319,6 +326,18 @@ export function App() {
           </a>
           .
         </p>
+        <nav aria-label="Pages">
+          {PAGES.map(({ page, name }) => (
+            <a
+              key={page}
+              // A page of its own to go back from, unlike the other choices.
+              href={`#${formatAddress({ ...address, page })}`}
+              aria-current={address.page === page ? "page" : undefined}
+            >
+              {name}
+            </a>
+          ))}
+        </nav>
       </header>
 
       <section class={isOver ? "drop over" : "drop"}>
@@ -380,18 +399,25 @@ export function App() {
         )}
       </section>
 
-      {!isExample && (
+      {!isExample && (address.page === "summary" || !summary) && (
         <DownloadHelp
           exports={exports}
           hasBadFiles={files.some(({ problem }) => problem !== null)}
         />
       )}
 
-      {summary && (
+      {summary && address.page === "summary" && (
         <SummaryView
           summary={summary}
           address={address}
           onChange={changeAddress}
+        />
+      )}
+      {summary && address.page === "wrapped" && (
+        <WrappedView
+          exports={exports}
+          year={address.year}
+          onChangeYear={(year) => changeAddress({ year })}
         />
       )}
       {!summary && files.some(({ problem }) => problem === null) && (
