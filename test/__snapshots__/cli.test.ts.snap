@@ -53,3 +53,120 @@ Fare caps
   What your subway and bus rides would have cost with other caps, without transfers.
 "
 `;
+
+exports[`--json 1`] = `
+{
+  "days": 4,
+  "fareCaps": [
+    {
+      "cap": 3400,
+      "cappedFare": 870,
+      "days": 7,
+      "fares": [
+        290,
+      ],
+      "saved": 0,
+      "timesReached": 0,
+      "uncappedFare": 870,
+    },
+    {
+      "cap": 13200,
+      "cappedFare": 870,
+      "days": 30,
+      "fares": [
+        290,
+      ],
+      "saved": 0,
+      "timesReached": 0,
+      "uncappedFare": 870,
+    },
+    {
+      "cap": 3500,
+      "cappedFare": 900,
+      "days": 7,
+      "fares": [
+        300,
+      ],
+      "saved": 0,
+      "timesReached": 0,
+      "uncappedFare": 900,
+    },
+    {
+      "cap": 500,
+      "cappedFare": 790,
+      "days": 30,
+      "fares": [
+        290,
+        300,
+      ],
+      "saved": 90,
+      "timesReached": 1,
+      "uncappedFare": 880,
+    },
+  ],
+  "fares": [
+    {
+      "count": 2,
+      "value": 290,
+    },
+    {
+      "count": 1,
+      "value": 850,
+    },
+    {
+      "count": 1,
+      "value": 300,
+    },
+  ],
+  "futureCardSavings": null,
+  "modes": [
+    {
+      "count": 2,
+      "value": "Subway",
+    },
+    {
+      "count": 1,
+      "value": "Light Rail",
+    },
+    {
+      "count": 1,
+      "value": "Bus",
+    },
+  ],
+  "periods": [
+    {
+      "end": "2025-12-01 15:10:00",
+      "start": "2025-12-01 14:00:00",
+    },
+    {
+      "end": "2026-01-04 12:30:00",
+      "start": "2026-01-01 00:00:00",
+    },
+  ],
+  "productTypes": [
+    {
+      "count": 4,
+      "value": "PAYGO",
+    },
+  ],
+  "range": {
+    "from": null,
+    "to": null,
+  },
+  "rideFare": 880,
+  "rides": 3,
+  "subwayAndBusTrips": 3,
+  "totalFare": 1730,
+  "trips": 4,
+  "weeklyCap": {
+    "charged": 880,
+    "differences": [],
+    "expected": 880,
+    "expectedWithoutFreeRides": 880,
+    "ridesChecked": 3,
+    "ridesNotChecked": 0,
+    "saved": 0,
+    "weeksCapped": 0,
+  },
+}
+`;

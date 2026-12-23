@@ -7,6 +7,7 @@ import { type FareCap, simulateFareCap } from "../core/fare-cap.ts";
 import { UnknownFareError } from "../core/fares.ts";
 import { NoTripsError, summarize } from "../core/summary.ts";
 import { type LocalDate, parseLocalDate } from "../core/time.ts";
+import { summaryJson } from "./json.ts";
 import type { Output } from "./layout.ts";
 import { summaryText } from "./text.ts";
 
@@ -26,6 +27,7 @@ Options:
                              Can be given more than once.
   --future-card              Also show what 5% back, plus $5 back for each
                              capped week, would have saved.
+  --json                     Print the data for other programs, with money in cents.
   -h, --help                 Show this help.
 
 Colors and bars are only used in a terminal. Set $NO_COLOR to turn colors off there too.
@@ -82,6 +84,7 @@ function parseArguments(args: string[]) {
         to: { type: "string" },
         "fare-cap": { type: "string", multiple: true, default: [] },
         "future-card": { type: "boolean", default: false },
+        json: { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -155,7 +158,9 @@ async function main(args: string[]): Promise<string> {
     simulateFareCap(summary.allRides, cap, range),
   );
   const options = { futureCard: values["future-card"], fareCaps };
-  return summaryText(summary, options, detectOutput());
+  return values.json
+    ? summaryJson(summary, options)
+    : summaryText(summary, options, detectOutput());
 }
 
 function detectOutput(): Output {

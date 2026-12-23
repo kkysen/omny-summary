@@ -1,0 +1,78 @@
+import type { FareCapResult } from "../core/fare-cap.ts";
+import type { Cents } from "../core/money.ts";
+import { futureCardSavings, type Summary } from "../core/summary.ts";
+import type { LocalDate, LocalTime } from "../core/time.ts";
+import type { WeeklyCapDifference } from "../core/weekly-cap.ts";
+import type { SummaryOptions } from "./text.ts";
+
+interface DifferenceJson {
+  readonly time: LocalTime;
+  readonly charged: Cents;
+  /** `null` if the ride was left out of the week, which has no expected fare of its own. */
+  readonly expected: Cents | null;
+  readonly weekStart: LocalDate;
+}
+
+function differenceJson(difference: WeeklyCapDifference): DifferenceJson[] {
+  const { weekStart } = difference;
+  switch (difference.kind) {
+    case "uncounted":
+      return difference.rides.map(({ time, fare }) => ({
+        time,
+        charged: fare,
+        expected: null,
+        weekStart,
+      }));
+    case "different fare": {
+      const { ride, expected } = difference;
+      return [{ time: ride.time, charged: ride.fare, expected, weekStart }];
+    }
+  }
+}
+
+function fareCapJson(result: FareCapResult) {
+  const { cap, fares, uncappedFare, cappedFare, capsHit } = result;
+  return {
+    cap: cap.cap,
+    days: cap.days,
+    fares,
+    uncappedFare,
+    cappedFare,
+    saved: uncappedFare - cappedFare,
+    timesReached: capsHit,
+  };
+}
+
+/**
+ * The summary for other programs, with all money in cents, and times in New York.
+ * It has no card or reference numbers, so it's safer to share than an export.
+ */
+export function summaryJson(summary: Summary, options: SummaryOptions): string {
+  const { weeklyCapCheck: check } = summary;
+  const json = {
+    range: summary.range,
+    periods: summary.periods,
+    days: summary.days,
+    trips: summary.trips.length,
+    subwayAndBusTrips: summary.nyctTrips,
+    rides: summary.rides.length,
+    modes: summary.modes,
+    productTypes: summary.productTypes,
+    fares: summary.fares,
+    totalFare: summary.totalFare,
+    rideFare: summary.rideFare,
+    weeklyCap: {
+      weeksCapped: summary.weeksCapped,
+      saved: summary.fareCapSaved,
+      ridesChecked: check.rides,
+      ridesNotChecked: check.uncheckedRides,
+      charged: check.charged,
+      expected: check.expected,
+      expectedWithoutFreeRides: check.expectedWithoutFreeRides,
+      differences: check.differences.flatMap(differenceJson),
+    },
+    futureCardSavings: options.futureCard ? futureCardSavings(summary) : null,
+    fareCaps: options.fareCaps.map(fareCapJson),
+  };
+  return `${JSON.stringify(json, null, 2)}\n`;
+}

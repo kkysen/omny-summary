@@ -62,6 +62,14 @@ test("the whole summary", async () => {
   expect(result.stdout).toMatchSnapshot();
 });
 
+test("--json", async () => {
+  const args = ["new.zip", "old.csv", "--fare-cap", "$5/30 days", "--json"];
+  const { stdout, stderr, exitCode } = await omny("summary", ...args);
+  expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
+  expect(JSON.parse(stdout)).toMatchSnapshot();
+  expect(stdout).not.toContain("CARD-A");
+});
+
 /** Run in a terminal, and return what it showed. */
 async function omnyInTerminal(
   columns: number,

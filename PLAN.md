@@ -15,7 +15,6 @@ This has only what's left: remove a stage once it's done.
 
 | Stage | What                                                                    | Done when                                                            |
 | ----- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 2     | [Prettier CLI](#2-prettier-cli)                                         | The summary is easy to read, and works in a pipe                     |
 | 3     | [Organize the exports](#3-organize-the-exports)                         | One folder holds the whole history, and adding a file is one command |
 | 4     | [Download everything from the CLI](#4-download-everything-from-the-cli) | One command gets the whole history, and can resume after a failure   |
 | 5     | [Website](#5-website)                                                   | Dropping in files on GitHub Pages shows the summary                  |
@@ -82,10 +81,6 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   Tests use made-up trips, which can be based on real ones:
   keep the patterns that matter, such as a week's order of rides and fares,
   but change the dates and times, and make up the card and reference numbers.
-
-## 2. Prettier CLI
-
-- `--json` prints the data for other programs.
 
 ## 3. Organize the exports
 
