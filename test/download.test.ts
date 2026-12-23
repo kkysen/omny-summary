@@ -10,6 +10,7 @@ import type { PieceState } from "../src/cli/progress.ts";
 import {
   allPieces,
   downloadUrl,
+  historyParts,
   missingPieces,
   type Piece,
   pieceProblem,
@@ -34,6 +35,56 @@ function exportOf(from: string, until: string, ...times: string[]) {
   return readOne(omnyZip({ from: until, to: from, made: MADE, rows }));
 }
 
+describe("historyParts", () => {
+  const summaryOf = (exports: readonly Export[], now = NOW) => {
+    const { parts, missing } = historyParts(exports, now);
+    expect(parts.filter(({ kind }) => kind === "missing")).toHaveLength(
+      missing,
+    );
+    return parts.map((part) =>
+      part.kind === "missing"
+        ? `missing ${part.piece.from}`
+        : `${part.trips} from ${part.period.start.slice(0, 10)}`,
+    );
+  };
+
+  test("everything is missing without files", () => {
+    const { parts, missing, coveredDays } = historyParts([], NOW);
+    expect(missing).toBe(missingPieces([], NOW).length);
+    expect(parts).toHaveLength(missing);
+    expect(coveredDays).toBe(0);
+  });
+
+  test("parts that arrived, were empty, and are missing, newest first", async () => {
+    const exports = [
+      await exportOf("2019-05-31", "2021-01-01"),
+      await exportOf("2021-02-01", "2026-06-11", "2024-01-01 08:00"),
+      // It's inside the one above.
+      await exportOf("2023-12-01", "2024-02-01", "2024-01-01 08:00"),
+    ];
+    expect(summaryOf(exports)).toEqual([
+      "1 from 2021-02-01",
+      "missing 2020-12-31",
+      "0 from 2019-05-31",
+    ]);
+    const { coveredDays, totalDays } = historyParts(exports, NOW);
+    expect(totalDays - coveredDays).toBe(31);
+  });
+
+  test("two of the same file are one part", async () => {
+    const all = await exportOf("2019-05-31", "2026-06-11", "2024-01-01 08:00");
+    expect(summaryOf([all, all])).toEqual(["1 from 2019-05-31"]);
+  });
+
+  test("the newest part is missing again the next day", async () => {
+    const all = await exportOf("2019-05-31", "2026-06-11", "2024-01-01 08:00");
+    expect(summaryOf([all], "2026-06-11 09:00:00" as LocalTime)).toEqual([
+      "missing 2026-06-03",
+      "1 from 2019-05-31",
+    ]);
+  });
+});
+
 describe("missingPieces", () => {
   test("everything, newest first", () => {
     const pieces = missingPieces([], NOW);
@@ -43,6 +94,22 @@ describe("missingPieces", () => {
       expect(daysBetween(from, until)).toBeWithin(1, 366);
       const older = pieces[i + 1];
       expect(older ? daysBetween(from, older.until) : 1).toBe(1);
+    }
+  });
+
+  test("the pieces left stay the same as others arrive, in any order", async () => {
+    const all = missingPieces([], NOW);
+    for (const order of [all, all.toReversed(), [...all.slice(3), ...all]]) {
+      const exports: Export[] = [];
+      const arrived = new Set<string>();
+      for (const { from, until } of order.slice(0, all.length - 1)) {
+        exports.push(await exportOf(from, until));
+        arrived.add(from);
+        const left = all.filter((piece) => !arrived.has(piece.from));
+        const missing = missingPieces(exports, NOW);
+        const older = ({ fillsGap }: Piece) => fillsGap;
+        expect(missing.filter(older)).toEqual(left.filter(older));
+      }
     }
   });
 

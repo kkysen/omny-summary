@@ -3,11 +3,13 @@ import type { Export } from "./export.ts";
 import {
   addDays,
   dateOf,
+  daysBetween,
   earlier,
   later,
   type LocalDate,
   type LocalTime,
   offsetAtStartOf,
+  type Period,
   startOf,
 } from "./time.ts";
 
@@ -35,6 +37,22 @@ const MAX_DAYS = 365;
 /** How far to go back into what's already covered, for trips that OMNY added late. */
 const NEWEST_OVERLAP_DAYS = 7;
 
+/**
+ * What an export covers, which is at least its trips, or `null` if it doesn't say and has none.
+ * It can't cover the future, even if that was asked for.
+ */
+export function exportPeriod(
+  { trips, requested }: Export,
+  now: LocalTime,
+): Period | null {
+  const actual = tripPeriod(trips);
+  const start = requested?.start ?? actual?.start;
+  const ends = [requested?.end, actual?.end].filter((end) => end !== undefined);
+  return start === undefined || ends.length === 0
+    ? null
+    : { start, end: earlier(ends.reduce(later), now) };
+}
+
 /** What the exports don't cover yet, in pieces small enough to download, newest first. */
 export function missingPieces(
   exports: readonly Export[],
@@ -42,38 +60,58 @@ export function missingPieces(
 ): Piece[] {
   const tomorrow = addDays(dateOf(now), 1);
   const covered = mergePeriods(
-    exports.flatMap(({ trips, requested }) => {
-      const actual = tripPeriod(trips);
-      const start = requested?.start ?? actual?.start;
-      const ends = [requested?.end, actual?.end].filter(
-        (end) => end !== undefined,
-      );
-      return start === undefined || ends.length === 0
-        ? []
-        : [{ start, end: earlier(ends.reduce(later), now) }];
-    }),
+    exports.flatMap((e) => exportPeriod(e, now) ?? []),
   );
 
+  // These don't depend on the exports, so the pieces left stay the same as others arrive.
+  const all = split(LAUNCH, tomorrow);
   const pieces: Piece[] = [];
   let start = startOf(LAUNCH);
   for (const period of covered) {
     if (period.start > start) {
       // Start a day early and end a day late, so pieces always overlap.
       pieces.push(
-        ...split(addDays(dateOf(start), -1), addDays(dateOf(period.start), 2)),
+        ...fill(
+          { start, end: period.start },
+          addDays(dateOf(start), -1),
+          addDays(dateOf(period.start), 2),
+        ),
       );
     }
     start = later(start, period.end);
   }
-  pieces.push(...split(addDays(dateOf(start), -NEWEST_OVERLAP_DAYS), tomorrow));
+  pieces.push(
+    ...fill(
+      { start, end: startOf(tomorrow) },
+      addDays(dateOf(start), -NEWEST_OVERLAP_DAYS),
+      tomorrow,
+    ),
+  );
   return pieces
     .sort((a, b) => (a.until < b.until ? 1 : -1))
     .map((piece, i) => ({ ...piece, fillsGap: i > 0 }));
 
-  function split(first: LocalDate, last: LocalDate): Piece[] {
+  /** The parts of `all` in a gap, limited to `first` and `last`, or only one if that's enough. */
+  function fill(gap: Period, first: LocalDate, last: LocalDate): Piece[] {
     const from = first > LAUNCH ? first : LAUNCH;
+    const until = last < tomorrow ? last : tomorrow;
+    const inGap = all.filter(
+      (piece) =>
+        startOf(piece.from) < gap.end && startOf(piece.until) > gap.start,
+    );
+    if (inGap.length > 1 && daysBetween(from, until) <= MAX_DAYS) {
+      return [{ from, until, fillsGap: true }];
+    }
+    return inGap.map((piece) => ({
+      ...piece,
+      from: piece.from > from ? piece.from : from,
+      until: piece.until < until ? piece.until : until,
+    }));
+  }
+
+  function split(from: LocalDate, last: LocalDate): Piece[] {
     const split: Piece[] = [];
-    let until = last < tomorrow ? last : tomorrow;
+    let until = last;
     for (;;) {
       const yearBefore = addDays(until, -MAX_DAYS);
       if (yearBefore <= from) {
@@ -97,6 +135,85 @@ export function allPieces(exports: readonly Export[], now: LocalTime): Piece[] {
       i > 0 &&
       gaps.some(({ from, until }) => from < piece.until && piece.from < until),
   }));
+}
+
+/** A part of the user's history that's in their files. */
+export interface ArrivedPart {
+  readonly kind: "arrived";
+  readonly period: Period;
+  /** Can be 0, which shows that there's nothing to get. */
+  readonly trips: number;
+}
+
+/** A part that still has to be downloaded. */
+export interface MissingPart {
+  readonly kind: "missing";
+  readonly piece: Piece;
+}
+
+export type HistoryPart = ArrivedPart | MissingPart;
+
+export interface History {
+  /** Newest first. */
+  readonly parts: readonly HistoryPart[];
+  readonly missing: number;
+  /** How many of the days since OMNY started the files cover. */
+  readonly coveredDays: number;
+  readonly totalDays: number;
+}
+
+/** Everything since OMNY started: what the exports have, and what's left to download. */
+export function historyParts(
+  exports: readonly Export[],
+  now: LocalTime,
+): History {
+  const launch = startOf(LAUNCH);
+  const today = startOf(dateOf(now));
+  const all = exports.flatMap((e) => {
+    const period = exportPeriod(e, now);
+    return period ? [{ period, trips: e.trips.length }] : [];
+  });
+  // One that's inside another doesn't add anything. Of the same ones, keep the first.
+  const arrived = all.filter(
+    ({ period }, i) =>
+      !all.some(
+        (other, j) =>
+          i !== j &&
+          other.period.start <= period.start &&
+          other.period.end >= period.end &&
+          (j < i ||
+            other.period.start !== period.start ||
+            other.period.end !== period.end),
+      ),
+  );
+  const covered = mergePeriods(all.map(({ period }) => period));
+  const isUpToDate = covered.some(({ end }) => end >= today);
+  // The newest piece is always there, but there's no need for it again on the same day.
+  const missing = missingPieces(exports, now).filter(
+    ({ fillsGap }) => fillsGap || !isUpToDate,
+  );
+  const parts: HistoryPart[] = [
+    ...arrived.map(({ period, trips }) => ({
+      kind: "arrived" as const,
+      period,
+      trips,
+    })),
+    ...missing.map((piece) => ({ kind: "missing" as const, piece })),
+  ];
+  const endOf = (part: HistoryPart) =>
+    part.kind === "arrived" ? part.period.end : startOf(part.piece.until);
+  return {
+    parts: parts.sort((a, b) =>
+      endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0,
+    ),
+    missing: missing.length,
+    coveredDays: covered.reduce(
+      (days, { start, end }) =>
+        days + Math.max(0, daysBetween(later(start, launch), end)),
+      0,
+    ),
+    totalDays: daysBetween(launch, now),
+  };
 }
 
 /** The link to download a piece, which only works in a browser that's signed in to OMNY. */
