@@ -32,6 +32,7 @@ import {
 import { formatCount } from "./format.ts";
 import { Layout, type Output } from "./layout.ts";
 import { OmnySite, signInUrl, type Site } from "./omny-site.ts";
+import { openMyBrowser } from "./my-browser.ts";
 import { formatPiece, Progress, type ReportState } from "./progress.ts";
 
 /** How long to wait before each retry, in milliseconds. */
@@ -212,6 +213,7 @@ export const downloadCommand: Command = async (args, output) => {
     ...FOLDER_OPTION,
     all: { type: "boolean", default: false },
     browser: { type: "string" },
+    "my-browser": { type: "boolean", default: false },
   });
   if (positionals.length > 0) {
     throw new UsageError("omny download doesn't take files");
@@ -223,11 +225,14 @@ export const downloadCommand: Command = async (args, output) => {
     exports,
     newYorkTime(Date.now()),
   );
-  const site = await openOmny(values.browser);
+  const site = values["my-browser"]
+    ? await openMyBrowser(values.browser)
+    : await openOmny(values.browser);
   await makeFolder(folder);
   const progress = new Progress(
     pieces,
     site.signInHelp,
+    site.note,
     progressOutput(),
     (text) => void process.stderr.write(text),
   );

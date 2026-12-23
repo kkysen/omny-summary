@@ -18,7 +18,8 @@ Commands:
   download            Download your whole OMNY history to the folder your exports
                       are kept in, or only what it doesn't have yet.
                       You sign in to OMNY yourself, in a browser window.
-                      Use your email and password, not Google.
+                      Use your email and password, which works best.
+                      To sign in with Google, use --my-browser.
   summary [files...]  Summarize your OMNY trip history, from the files given,
                       or from the folder your exports are kept in.
   import <files...>   Copy exports into that folder, named by their dates.
@@ -39,6 +40,9 @@ Options for download:
   --all                      Download everything again, not only what's missing.
                              Use it after adding a card to your OMNY account,
                              since older exports may not have its trips.
+  --my-browser               Open the downloads in your normal browser,
+                             where you're already signed in to OMNY,
+                             then copy them from your downloads folder.
   --browser <path>           Use this browser: Chrome, or one based on it.
                              The default is the first one found.
 

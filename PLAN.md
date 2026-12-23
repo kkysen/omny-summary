@@ -13,14 +13,13 @@ Each stage works on its own and is committed in pieces, one commit per separate 
 Everything except Wrapped comes first.
 This has only what's left: remove a stage once it's done.
 
-| Stage | What                                                                    | Done when                                                            |
-| ----- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 4     | [Download everything from the CLI](#4-download-everything-from-the-cli) | One command gets the whole history, and can resume after a failure   |
-| 5     | [Website](#5-website)                                                   | Dropping in files on GitHub Pages shows the summary                  |
-| 6     | [Download help on the website](#6-download-help-on-the-website)         | The site gives the links needed, and tracks which files have arrived |
-| 7     | [Fare and cap controls](#7-fare-and-cap-controls)                       | Changing a fare or cap updates the results right away                |
-| 8     | [More in the summary](#8-more-in-the-summary)                           | Cap progress and cards are in both                                   |
-| 9     | [OMNY Wrapped](#9-omny-wrapped)                                         | Both can show a year, defaulting to this year so far                 |
+| Stage | What                                                            | Done when                                                            |
+| ----- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 5     | [Website](#5-website)                                           | Dropping in files on GitHub Pages shows the summary                  |
+| 6     | [Download help on the website](#6-download-help-on-the-website) | The site gives the links needed, and tracks which files have arrived |
+| 7     | [Fare and cap controls](#7-fare-and-cap-controls)               | Changing a fare or cap updates the results right away                |
+| 8     | [More in the summary](#8-more-in-the-summary)                   | Cap progress and cards are in both                                   |
+| 9     | [OMNY Wrapped](#9-omny-wrapped)                                 | Both can show a year, defaulting to this year so far                 |
 
 ## What we know about OMNY
 
@@ -47,8 +46,16 @@ Checked on 2026-12-23, without signing in unless noted:
 - It sends no `Access-Control-Allow-Origin`, rejects preflight requests,
   and has `Cross-Origin-Resource-Policy: same-origin`.
   **So a website on another domain can't sign in to OMNY or download from it.**
-- The site uses reCAPTCHA and Imperva, so a sign-in form in the CLI probably won't work either.
-  Sign in through a real browser window instead, and don't try to get around either one.
+- The site uses reCAPTCHA and Imperva.
+  Signing in with an email and password in a browser window that the CLI controls works. Don't try to get around either one.
+- Google refuses to sign in there, since a program controls the browser.
+  A normal window works, but closing it ends the session, so it can't be handed over to the CLI.
+  `omny download --my-browser` is for that: it only opens links in the user's normal browser.
+- A session seems to last about an hour.
+- It fails with an error 500 now and then, and a year can take most of a minute.
+- An older export can be missing trips that OMNY has now.
+  In the one seen, they were all on one card that wasn't in that export at all,
+  so it may have been added to the account later. `omny download --all` gets them.
 
 ### Fares and caps
 
@@ -83,38 +90,6 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   keep the patterns that matter, such as a week's order of rides and fares,
   but change the dates and times, and make up the card and reference numbers.
 
-## 4. Download everything from the CLI
-
-`omny download` gets the whole history, or whatever is missing from the folder.
-
-**Signing in**
-
-- Open a real browser window at OMNY's sign-in page, let the user sign in, then download through that session.
-- Never ask for the password or see it.
-- Keep the session in its own browser profile, so later downloads don't need a new sign-in until it expires.
-  `omny sign-out` deletes it.
-- It has to work on WSL, where the browser may be the Windows one.
-
-**Downloading**
-
-- Split the time since 2019-05-31 into pieces of at most a year that overlap by a day.
-- Skip pieces the folder already covers, except the newest, which gets new trips.
-- Go newest first, so the most useful data arrives first.
-  Don't stop at an empty year, since an older one may still have trips.
-- Download one at a time, to be polite to OMNY.
-
-**Progress and errors**
-
-- Show overall progress, and each piece as waiting, downloading, retrying, done, empty, or failed,
-  with its trip count and time taken.
-- Retry timeouts, dropped connections, and server errors, waiting longer each time, up to a limit.
-- If the session expires, ask the user to sign in again, then continue from there.
-- Check every file before keeping it: a real zip, the dates that were asked for, and readable trips.
-  A sign-in page saved as a zip has to be an error.
-- Write to a temporary name, then rename, so a partial file never looks finished.
-- One failed piece doesn't stop the others.
-  At the end, list what failed and why, and running it again tries only those.
-
 ## 5. Website
 
 - A static site on GitHub Pages, built with `bun build` and deployed by GitHub Actions from `main`.
@@ -145,7 +120,7 @@ The website can't sign in to OMNY (see [Downloading](#downloading)), so start wi
 
 If that's too much of a chore, a small browser extension could come later.
 It would run on OMNY's own site, so it could download everything with real progress bars and retries,
-sharing its code with stage 4.
+sharing its code with `omny download`.
 
 Don't build a server that handles OMNY sign-ins.
 
@@ -196,5 +171,4 @@ If part of the year is missing from the exports, say so instead of showing low n
 ## Decide when we get there
 
 - **Web framework:** probably Preact, since it's small, but settle it at stage 5.
-- **Browser automation for `omny download`:** try it on WSL with Windows Chrome before choosing, at stage 4.
 - **Whether to make the browser extension:** after using the links in stage 6.

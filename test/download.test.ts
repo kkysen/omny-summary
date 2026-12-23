@@ -176,6 +176,7 @@ describe("downloadPieces", () => {
         return Promise.resolve();
       },
       signInHelp: "",
+      note: null,
       close: () => Promise.resolve(),
     };
     const result = await downloadPieces({

@@ -84,6 +84,8 @@ export class Progress {
     pieces: readonly Piece[],
     /** How to sign in, once it's needed. */
     private readonly signInHelp: string,
+    /** What to know the whole time. */
+    private readonly note: string | null,
     private readonly output: Output,
     private readonly write: (text: string) => void,
     private readonly now: () => number = Date.now,
@@ -99,6 +101,9 @@ export class Progress {
 
   start(): void {
     if (this.output.width === null) {
+      if (this.note !== null) {
+        this.write(`${this.note}\n`);
+      }
       return;
     }
     // Hide the cursor, which would jump around.
@@ -175,6 +180,7 @@ export class Progress {
         const text = `${formatPiece(item.piece).padEnd(width)}  ${describe(item.state, this.now())}${this.time(item)}`;
         return `  ${this.layout.style(style, symbol)} ${item.state.kind === "waiting" ? this.layout.style("dim", text) : text}`;
       }),
+      ...(this.note === null ? [] : ["", ...this.layout.note(this.note)]),
       ...(isSigningIn ? ["", ...this.layout.note(this.signInHelp)] : []),
     ];
   }

@@ -21,6 +21,7 @@ function start(width: number | null) {
   const progress = new Progress(
     [NEWEST, OLDER],
     "Sign in to OMNY",
+    null,
     { width, color: false },
     (text) => {
       written += text;

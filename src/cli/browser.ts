@@ -33,7 +33,7 @@ const CLOSE_TIMEOUT = 20_000;
 const PORT_FILE = "DevToolsActivePort";
 
 const { WSL_DISTRO_NAME, LOCALAPPDATA } = Bun.env;
-const IS_WSL = process.platform === "linux" && Boolean(WSL_DISTRO_NAME);
+export const IS_WSL = process.platform === "linux" && Boolean(WSL_DISTRO_NAME);
 
 const WINDOWS_PATHS = [
   "Program Files/Google/Chrome/Application/chrome.exe",
@@ -92,7 +92,7 @@ function isWindowsProgram(path: string): boolean {
   return IS_WSL && /\.exe$/i.test(path);
 }
 
-async function outputOf(command: string[]): Promise<string> {
+export async function outputOf(command: string[]): Promise<string> {
   let output;
   try {
     const child = Bun.spawn(command, { stdout: "pipe", stderr: "ignore" });

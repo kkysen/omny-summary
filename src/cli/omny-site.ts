@@ -18,6 +18,8 @@ export interface Site {
   waitForSignIn(): Promise<void>;
   /** How the user signs in. */
   readonly signInHelp: string;
+  /** What the user should know during the downloads, if anything. */
+  readonly note: string | null;
   close(): Promise<void>;
 }
 
@@ -92,9 +94,10 @@ export class OmnySite implements Site {
   /** If the session has worked, so signing in again needs a new tab. */
   private wasSignedIn = false;
 
+  readonly note = null;
   readonly signInHelp =
     "Sign in to OMNY in the browser window, with your email and password." +
-    " Google doesn't allow signing in with it there." +
+    " Google doesn't allow signing in with it there, so use `--my-browser` for that." +
     " This continues by itself once you have.";
 
   /** `browser` has to have been opened at `signInUrl`. */
