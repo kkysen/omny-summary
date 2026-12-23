@@ -69,6 +69,8 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   - It's static, built with `bun run build`, and deployed by GitHub Actions from `main` once the checks pass.
   - The version in the corner is `major.minor` from `package.json`, then the number of commits,
     so every push has a new one. `scripts/build.ts` fills it in.
+  - Its logo, `src/web/icon.svg`, is drawn from a photo by Blair Lorenzo of [ETA](https://www.etany.org/),
+    from ETA's report on monthly passes.
   - A service worker (`src/sw/`) saves the website itself, so an open page can say when there's a new version,
     and only reloads to it on a tap. It never sees the user's files. It also makes the page open offline.
   - It uses Preact, since the fare and cap controls update the page a lot, and it's small.

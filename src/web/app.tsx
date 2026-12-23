@@ -29,6 +29,7 @@ import {
 } from "./files.ts";
 import { forget, remember, remembered } from "./storage.ts";
 import { formatAddress, type Page } from "./address.ts";
+import icon from "./icon.svg";
 import { SummaryView } from "./summary-view.tsx";
 import { Table } from "./table.tsx";
 import { Update } from "./update.tsx";
@@ -389,7 +390,10 @@ export function App() {
   return (
     <main>
       <header>
-        <h1>OMNY Summary</h1>
+        <h1>
+          <img src={icon} alt="" />
+          OMNY Summary
+        </h1>
         <p>
           See your rides, what you've paid, and what the weekly cap has saved
           you, from the trip history that you can download from{" "}

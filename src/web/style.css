@@ -50,6 +50,13 @@ h1 {
   line-height: 1.2;
 }
 
+h1 img {
+  width: 2em;
+  height: 2em;
+  margin-right: 0.4em;
+  vertical-align: middle;
+}
+
 h2 {
   font-size: 1.2rem;
 }
