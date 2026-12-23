@@ -67,6 +67,8 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - `src/cli/`: arguments, files, and printing.
 - `src/web/`: the website, at <https://kkysen.github.io/omny-summary/>.
   - It's static, built with `bun run build`, and deployed by GitHub Actions from `main` once the checks pass.
+  - The version in the corner is `major.minor` from `package.json`, then the number of commits,
+    so every push has a new one. `scripts/build.ts` fills it in.
   - It uses Preact, since the fare and cap controls update the page a lot, and it's small.
   - **Files never leave the browser**, and the page says so.
     No analytics, and no requests to other sites with anything from the files.

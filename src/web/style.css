@@ -22,6 +22,8 @@
 
 body {
   margin: 0;
+  /* Room for the version in the corner. */
+  padding-bottom: 3rem;
   background: var(--page);
   color: var(--text);
   font:
@@ -803,4 +805,29 @@ nav a[aria-current] {
   display: grid;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+/* The version */
+
+.version {
+  position: fixed;
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-top-left-radius: 4px;
+  background: var(--page);
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.version > summary {
+  margin-left: auto;
+  padding: 0;
+  color: inherit;
+}
+
+.version a {
+  color: inherit;
 }

@@ -1,5 +1,6 @@
 {
   "name": "omny-summary",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -9,7 +10,7 @@
   "scripts": {
     "check": "bun check --no-script && bun check --no-script -p src/core && bun check --no-script -p src/web",
     "omny": "bun src/cli/main.ts",
-    "build": "bun build src/web/index.html --production --outdir dist"
+    "build": "bun scripts/build.ts"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

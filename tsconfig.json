@@ -21,7 +21,7 @@
     "noUnusedParameters": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test"],
+  "include": ["src", "test", "scripts"],
   // These use the page, so they have their own.
   "exclude": [
     "src/web/*.tsx",

@@ -409,6 +409,26 @@ test.each([320, 390, 1000])(
   },
 );
 
+test("the version shows its commit", async () => {
+  const git = async (...args: string[]) =>
+    (await Bun.$`git ${args}`.cwd(import.meta.dir).text()).trim();
+  const count = await git("rev-list", "--count", "HEAD");
+  await load();
+  await waitForText(`v1.0.${count}`);
+  const commit = await git("rev-parse", "HEAD");
+  expect(await pageText()).not.toContain(commit.slice(0, 7));
+  await view.evaluate("document.querySelector('.version summary').click()");
+  await waitForText(`Commit ${commit.slice(0, 7)}`);
+  expect(
+    await view.evaluate<string>("document.querySelector('.version a').href"),
+  ).toEndWith(`/omny-summary/commit/${commit}`);
+  expect(
+    await view.evaluate<string>(
+      "document.querySelector('.version time').dateTime",
+    ),
+  ).toBe(await git("log", "-1", "--format=%cI"));
+});
+
 test("the page can't send anything, and only asked for its own files", async () => {
   const blocked = await view.evaluate<boolean>(
     "fetch(location.href).then(() => false, () => true)",
