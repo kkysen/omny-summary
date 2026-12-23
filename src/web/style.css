@@ -666,6 +666,7 @@ nav a[aria-current] {
 }
 
 .year-choice,
+.hour-choice,
 .day-choice {
   width: auto;
 }

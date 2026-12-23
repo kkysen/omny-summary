@@ -342,6 +342,14 @@ test("Wrapped is a page of its own, for any year", async () => {
   await waitForText("Your exports are missing 49 days of 2025");
   await waitFor("location.hash === '#page=wrapped&year=2025'");
 
+  await view.evaluate(`(() => {
+    const hour = document.querySelector(".hour-choice");
+    hour.value = "4";
+    hour.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await waitForText("where a day starts at 4 AM");
+  await waitFor("location.hash === '#page=wrapped&year=2025&day=4'");
+
   // Nothing private is on the image unless it's turned on.
   const label = () =>
     view.evaluate<string>(

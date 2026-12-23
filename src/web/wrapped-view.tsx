@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
 import type { Export } from "../core/export.ts";
@@ -12,6 +13,7 @@ import {
 import {
   formatCount,
   formatDate,
+  formatHour,
   formatPercent,
   MONTHS,
   WEEKDAYS,
@@ -24,6 +26,7 @@ import {
   wrappedFacts,
   wrappedTitle,
 } from "../display/wrapped-text.ts";
+import type { Address, ChangeAddress } from "./address.ts";
 import { HourHeatmap } from "./heatmap.tsx";
 import { ShareImage } from "./share-image.tsx";
 import { Tile } from "./summary-view.tsx";
@@ -146,13 +149,13 @@ function Style({ wrapped }: { readonly wrapped: Wrapped }) {
 
 interface WrappedViewProps {
   readonly exports: readonly Export[];
-  /** `null` is the default one. */
-  readonly year: number | null;
-  readonly onChangeYear: (year: number) => void;
+  readonly address: Address;
+  readonly onChange: ChangeAddress;
 }
 
 /** A look back on one year of rides. */
-export function WrappedView({ exports, year, onChangeYear }: WrappedViewProps) {
+export function WrappedView({ exports, address, onChange }: WrappedViewProps) {
+  const { year, dayStart } = address;
   const now = newYorkTime(Date.now());
   const years = useMemo(() => yearsWithTrips(exports), [exports]);
   // A link can have a year that these files don't.
@@ -160,13 +163,16 @@ export function WrappedView({ exports, year, onChangeYear }: WrappedViewProps) {
     year !== null && years.includes(year) ? year : defaultYear(exports, now);
   const today = now.slice(0, 10);
   const wrapped = useMemo(
-    () => wrap(exports, shown, now),
+    () => wrap(exports, shown, now, dayStart),
     // Only the date matters, not every second.
-    [exports, shown, today],
+    [exports, shown, today, dayStart],
   );
   const missing = missingText(wrapped);
   const [first, ...others] = wrappedFacts(wrapped);
-  const group = ({ title, facts }: NonNullable<typeof first>) => (
+  const group = (
+    { title, facts }: NonNullable<typeof first>,
+    children?: ComponentChildren,
+  ) => (
     <section key={title}>
       <h2>{title}</h2>
       <dl class="tiles facts">
@@ -176,6 +182,7 @@ export function WrappedView({ exports, year, onChangeYear }: WrappedViewProps) {
           </Tile>
         ))}
       </dl>
+      {children}
     </section>
   );
 
@@ -190,7 +197,7 @@ export function WrappedView({ exports, year, onChangeYear }: WrappedViewProps) {
               class="year-choice"
               value={shown}
               onChange={({ currentTarget }) =>
-                onChangeYear(Number(currentTarget.value))
+                onChange({ year: Number(currentTarget.value) })
               }
             >
               {years.map((year) => (
@@ -206,7 +213,26 @@ export function WrappedView({ exports, year, onChangeYear }: WrappedViewProps) {
         {missing !== null && <p class="missing">{missing}</p>}
         <Style wrapped={wrapped} />
       </section>
-      {first && group(first)}
+      {first &&
+        group(
+          first,
+          <label>
+            For the busiest day and week, a day starts at{" "}
+            <select
+              class="hour-choice"
+              value={dayStart}
+              onChange={({ currentTarget }) =>
+                onChange({ dayStart: Number(currentTarget.value) })
+              }
+            >
+              {Array.from({ length: 24 }, (_, hour) => (
+                <option key={hour} value={hour}>
+                  {hour === 0 ? "midnight" : formatHour(hour)}
+                </option>
+              ))}
+            </select>
+          </label>,
+        )}
       <section>
         <h2>Every day</h2>
         <Calendar calendar={wrapped.calendar} />
@@ -215,7 +241,7 @@ export function WrappedView({ exports, year, onChangeYear }: WrappedViewProps) {
         <h2>Your hours</h2>
         <HourHeatmap counts={wrapped.hours} />
       </section>
-      {others.map(group)}
+      {others.map((other) => group(other))}
       <ShareImage wrapped={wrapped} />
     </>
   );

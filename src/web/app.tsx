@@ -492,8 +492,8 @@ export function App() {
       {summary && address.page === "wrapped" && (
         <WrappedView
           exports={counted}
-          year={address.year}
-          onChangeYear={(year) => changeAddress({ year })}
+          address={address}
+          onChange={changeAddress}
         />
       )}
       {!summary && files.some(({ problem }) => problem === null) && (

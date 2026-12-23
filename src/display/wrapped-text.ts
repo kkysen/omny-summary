@@ -58,6 +58,13 @@ function spanText({ from, to }: DateSpan): string {
     : `${shortDate(from)} to ${shortDate(to)}`;
 }
 
+/** Only if a day doesn't start at midnight. */
+function dayStartText({ dayStart }: Wrapped): string {
+  return dayStart === 0
+    ? ""
+    : `, where a day starts at ${formatHour(dayStart)}`;
+}
+
 function weekOf({ monday }: CalendarWeek): string {
   return `week of ${shortDate(monday)}`;
 }
@@ -132,7 +139,7 @@ export function wrappedFacts(wrapped: Wrapped): FactGroup[] {
               fact(
                 "Busiest day",
                 dayName(busiestDay.date),
-                plural(busiestDay.rides, "ride"),
+                `${plural(busiestDay.rides, "ride")}${dayStartText(wrapped)}`,
               ),
             ]
           : []),
@@ -140,8 +147,8 @@ export function wrappedFacts(wrapped: Wrapped): FactGroup[] {
           ? [
               fact(
                 "Busiest week",
-                `Week of ${shortDate(busiestWeek.monday)}`,
-                plural(busiestWeek.rides, "ride"),
+                spanText(busiestWeek),
+                `${plural(busiestWeek.rides, "ride")}${dayStartText(wrapped)}`,
               ),
             ]
           : []),

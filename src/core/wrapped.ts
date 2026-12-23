@@ -28,6 +28,11 @@ export interface CalendarDay {
   readonly rides: number | null;
 }
 
+/** The most rides in a number of days in a row. */
+export interface BusiestSpan extends DateSpan {
+  readonly rides: number;
+}
+
 /** A week from Monday to Sunday, not one of the weekly cap's. */
 export interface CalendarWeek {
   readonly monday: LocalDate;
@@ -79,9 +84,12 @@ export interface Wrapped {
   readonly calendar: readonly CalendarDay[];
   /** From January to December. */
   readonly monthRides: readonly number[];
+  /** The hour that a day starts at for `busiestDay` and `busiestWeek`, so 0 is midnight. */
+  readonly dayStart: number;
   /** These are `null` without any rides. */
   readonly busiestDay: { date: LocalDate; rides: number } | null;
-  readonly busiestWeek: CalendarWeek | null;
+  /** Any 7 days in a row, starting on one with rides. It's shorter at the end of the year or the data. */
+  readonly busiestWeek: BusiestSpan | null;
   /** 0 is January. */
   readonly busiestMonth: { month: number; rides: number } | null;
   readonly ridingStreak: DateSpan | null;
@@ -235,6 +243,7 @@ export function wrap(
   exports: readonly Export[],
   year: number,
   now: LocalTime,
+  dayStart = 0,
 ): Wrapped {
   const range = rangeOf(year);
   const summary = summarize(exports, range satisfies DateRange);
@@ -259,6 +268,21 @@ export function wrap(
   const { rides, trips } = summary;
   const ridesByDate = Map.groupBy(rides, ({ time }) => dateOf(time));
   const ridesOn = (date: LocalDate) => ridesByDate.get(date)?.length ?? 0;
+  // Not only this year's, since the last day can end in the next one.
+  const ridesByDay = Map.groupBy(summary.allRides, ({ time }) =>
+    hourOf(time) < dayStart ? addDays(dateOf(time), -1) : dateOf(time),
+  );
+  const ridesOnDay = (date: LocalDate) => ridesByDay.get(date)?.length ?? 0;
+  const ridingDays = dates.filter((date) => ridesOnDay(date) > 0);
+  const busiestWeeks = ridingDays.map((from): BusiestSpan => {
+    const week = dates.filter((date) => date >= from && date <= to).slice(0, 7);
+    return {
+      from,
+      to: week.at(-1) ?? from,
+      days: week.length,
+      rides: sum(week.map(ridesOnDay)),
+    };
+  });
   const calendar = dates.map((date): CalendarDay => ({
     date,
     rides: hasData(date) ? ridesOn(date) : null,
@@ -308,10 +332,11 @@ export function wrap(
     days: covered.length,
     calendar,
     monthRides,
+    dayStart,
     busiestDay: busiest(
-      covered.map((date) => ({ date, rides: ridesOn(date) })),
+      ridingDays.map((date) => ({ date, rides: ridesOnDay(date) })),
     ),
-    busiestWeek: asWeek(busiest(weeks)),
+    busiestWeek: busiest(busiestWeeks),
     busiestMonth: busiest(monthRides.map((rides, month) => ({ month, rides }))),
     ridingStreak: longest((date) => ridesOn(date) > 0),
     restStreak: longest((date) => ridesOn(date) === 0),

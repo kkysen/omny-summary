@@ -253,6 +253,7 @@ test.each([
   [["summary", "new.zip", "--week-start", "x"], 'invalid --week-start: "x"'],
   [["summary", "new.zip", "--exclude-card", "9"], "no card's number ends in"],
   [["summary", "family.csv", "--exclude-card", "1"], "2 cards end in that"],
+  [["wrapped", "new.zip", "--day-start", "24"], 'invalid --day-start: "24"'],
   [["cards", "new.zip", "--exclude", ""], 'invalid --exclude: ""'],
   [["summary", "--oops"], "--oops"],
 ])("wrong arguments: %j", async (args, message) => {

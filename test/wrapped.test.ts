@@ -53,7 +53,7 @@ test("streaks and the busiest times", () => {
     isSoFar: false,
     missing: [],
     busiestDay: { date: "2025-03-04", rides: 2 },
-    busiestWeek: { monday: "2025-03-03", rides: 4, fare: 1160 },
+    busiestWeek: { from: "2025-03-03", to: "2025-03-09", rides: 4 },
     busiestMonth: { month: 2, rides: 6 },
     ridingStreak: { from: "2025-03-03", to: "2025-03-05", days: 3 },
     restStreak: { from: "2025-03-22", to: "2025-12-31", days: 285 },
@@ -67,6 +67,51 @@ test("streaks and the busiest times", () => {
   });
   expect(wrapped.calendar).toHaveLength(365);
   expect(wrapped.calendar[0]?.rides).toBeNull();
+});
+
+test("the busiest week starts on any day, and a day at any hour", () => {
+  const trips = rides(
+    // A Sunday, then from Thursday to the next Wednesday.
+    ["2025-03-02 08:00", 290],
+    ["2025-03-06 08:00", 290],
+    ["2025-03-08 22:00", 290],
+    ["2025-03-09 03:59", 290],
+    ["2025-03-09 04:00", 290],
+    ["2025-03-12 08:00", 290],
+    // The last night of the year ends in the next one.
+    ["2026-01-01 01:00", 290],
+  );
+  const exports = [exportOf(trips, "2025-01-01", "2026-06-01")];
+  expect(wrap(exports, 2025, NOW)).toMatchObject({
+    busiestDay: { date: "2025-03-09", rides: 2 },
+    busiestWeek: { from: "2025-03-06", to: "2025-03-12", days: 7, rides: 5 },
+  });
+  const from4 = wrap(exports, 2025, NOW, 4);
+  expect(from4).toMatchObject({
+    busiestDay: { date: "2025-03-08", rides: 2 },
+    busiestWeek: { from: "2025-03-06", to: "2025-03-12", rides: 5 },
+    // Only the busiest ones are different.
+    latest: wrap(exports, 2025, NOW).latest,
+  });
+  const facts = wrappedFacts(from4)[0]?.facts ?? [];
+  expect(facts.find(({ name }) => name === "Busiest day")?.detail).toBe(
+    "2 rides, where a day starts at 4 AM",
+  );
+  const lastNight = [
+    exportOf(
+      rides(
+        ["2026-01-01 01:00", 290],
+        ["2025-12-30 08:00", 290],
+        ["2025-12-31 08:00", 290],
+      ).toSorted((a, b) => (a.time < b.time ? -1 : 1)),
+      "2025-01-01",
+      "2026-06-01",
+    ),
+  ];
+  expect(wrap(lastNight, 2025, NOW, 4)).toMatchObject({
+    busiestDay: { date: "2025-12-31", rides: 2 },
+    busiestWeek: { from: "2025-12-30", to: "2025-12-31", days: 2, rides: 3 },
+  });
 });
 
 test("missing dates are listed, and aren't breaks from riding", () => {

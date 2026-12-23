@@ -35,6 +35,16 @@ function parseYear(text: string): number {
   return Number(text);
 }
 
+function parseDayStart(text: string): number {
+  const hour = /^\d{1,2}$/.test(text) ? Number(text) : NaN;
+  if (!(hour < 24)) {
+    throw new UsageError(
+      `invalid --day-start: ${JSON.stringify(text)}, expected an hour from 0 to 23`,
+    );
+  }
+  return hour;
+}
+
 /** A row for each weekday, and a column for each week. */
 function calendarRows(calendar: readonly CalendarDay[]) {
   const [first] = calendar;
@@ -141,14 +151,21 @@ export const wrappedCommand: Command = async (args, output) => {
     ...FOLDER_OPTION,
     ...CARD_OPTIONS,
     year: { type: "string" },
+    "day-start": { type: "string", default: "0" },
   });
   const year = values.year === undefined ? null : parseYear(values.year);
+  const dayStart = parseDayStart(values["day-start"]);
   const files = await readFiles(await findFiles(positionals, values.folder));
   const { exports, excluded } = await chooseCards(
     files.flatMap((file) => file.exports),
     values,
   );
   const now = newYorkTime(Date.now());
-  const wrapped = wrap(exports, year ?? defaultYear(exports, now), now);
+  const wrapped = wrap(
+    exports,
+    year ?? defaultYear(exports, now),
+    now,
+    dayStart,
+  );
   return { text: wrappedText(wrapped, excluded, output) };
 };

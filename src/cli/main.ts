@@ -88,6 +88,10 @@ Options for summary:
 Options for wrapped:
   --year YYYY                The year to show. The default is this one,
                              or the newest one with trips.
+  --day-start 4              The hour that a day starts at, from 0 to 23,
+                             for the busiest day and week. With 4, a ride
+                             at 1 AM counts for the day before.
+                             The default is 0, which is midnight.
 
 Colors and bars are only used in a terminal. Set $NO_COLOR to turn colors off there too.
 `;

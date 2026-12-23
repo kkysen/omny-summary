@@ -85,6 +85,8 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   The exports still cover the same dates without them.
   `omny cards` saves the choice in the settings, and the website remembers it only along with the files.
   It's never in the website's address, since it's from the files.
+- Wrapped's busiest week is any 7 days in a row.
+  Its busiest day and week can start at another hour, such as 4 AM, but nothing else in it does.
 - Card numbers are never shown whole, and `--json` leaves them out, so the results are safer to share.
 - A cap or pass has one text form, such as `$35/7 days at $3.00`,
   which `--fare-cap`, the tables, and the website's address all use.

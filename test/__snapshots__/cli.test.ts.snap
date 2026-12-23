@@ -638,12 +638,12 @@ exports[`wrapped 1`] = `
   Your exports are missing 364 days of 2025, so the real numbers are higher: Jan 1 to Nov 30; Dec 2 to Dec 31.
 
 Your rides
-  Rides           1              on 1 day
-  Per day         1.0            over 1 day
-  Busiest day     Mon, Dec 1     1 ride
-  Busiest week    Week of Dec 1  1 ride
-  Busiest month   Dec            1 ride
-  Longest streak  1 day          Dec 1
+  Rides           1               on 1 day
+  Per day         1.0             over 1 day
+  Busiest day     Mon, Dec 1      1 ride
+  Busiest week    Dec 1 to Dec 7  1 ride
+  Busiest month   Dec             1 ride
+  Longest streak  1 day           Dec 1
 
 Your hours
   Hour   Mon  Tue  Wed  Thu  Fri  Sat  Sun

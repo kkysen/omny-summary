@@ -12,6 +12,8 @@ export interface Address {
   readonly page: Page;
   /** The year on the Wrapped page, or `null` for the default. */
   readonly year: number | null;
+  /** The hour that a day starts at for the busiest one. */
+  readonly dayStart: number;
   /** The day that weeks start on in the graphs, where 0 is Monday. */
   readonly weekStart: number;
   readonly caps: readonly FareCap[];
@@ -29,6 +31,7 @@ const MAX_CAPS = 20;
 const DEFAULT: Address = {
   page: "summary",
   year: null,
+  dayStart: 0,
   weekStart: 0,
   caps: COMPARED_CAPS,
   rideChange: 0,
@@ -42,6 +45,7 @@ function capTexts(caps: readonly FareCap[]): string[] {
 export function formatAddress({
   page,
   year,
+  dayStart,
   weekStart,
   caps,
   rideChange,
@@ -52,6 +56,9 @@ export function formatAddress({
   }
   if (year !== DEFAULT.year) {
     params.set("year", String(year));
+  }
+  if (dayStart !== DEFAULT.dayStart) {
+    params.set("day", String(dayStart));
   }
   if (weekStart !== DEFAULT.weekStart) {
     params.set("week", (WEEKDAY_NAMES[weekStart] ?? "").toLowerCase());
@@ -77,12 +84,16 @@ export function parseAddress(hash: string): Address {
     rideChange >= MIN_RIDE_CHANGE &&
     rideChange <= MAX_RIDE_CHANGE;
   const year = params.get("year") ?? "";
+  const dayStart = params.get("day") ?? "";
   const weekStart = WEEKDAY_NAMES.findIndex(
     (name) => name.toLowerCase() === params.get("week"),
   );
   return {
     page: params.get("page") === "wrapped" ? "wrapped" : "summary",
     year: /^20\d\d$/.test(year) ? Number(year) : DEFAULT.year,
+    dayStart: /^(1?\d|2[0-3])$/.test(dayStart)
+      ? Number(dayStart)
+      : DEFAULT.dayStart,
     weekStart: weekStart === -1 ? DEFAULT.weekStart : weekStart,
     caps: params.has("cap")
       ? params
