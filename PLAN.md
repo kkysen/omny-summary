@@ -15,7 +15,6 @@ This has only what's left: remove a stage once it's done.
 
 | Stage | What                                                            | Done when                                                            |
 | ----- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 5     | [Website](#5-website)                                           | Dropping in files on GitHub Pages shows the summary                  |
 | 6     | [Download help on the website](#6-download-help-on-the-website) | The site gives the links needed, and tracks which files have arrived |
 | 7     | [Fare and cap controls](#7-fare-and-cap-controls)               | Changing a fare or cap updates the results right away                |
 | 8     | [More in the summary](#8-more-in-the-summary)                   | Cap progress and cards are in both                                   |
@@ -75,8 +74,16 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - `src/core/`: parsing, combining, fares, caps, and stats.
   No Bun, Node, or browser-page APIs, so both the CLI and the website can use it.
   It returns data, not text. The CLI and website each decide how to show it.
+- `src/display/`: how to write dates, money, and the numbers in graphs, the same in both.
 - `src/cli/`: arguments, files, and printing.
-- `src/web/`: the website, from stage 5.
+- `src/web/`: the website, at <https://kkysen.github.io/omny-summary/>.
+  - It's static, built with `bun run build`, and deployed by GitHub Actions from `main` once the checks pass.
+  - It uses Preact, since stage 7 needs many controls that update the page, and it's small.
+  - **Files never leave the browser**, and the page says so.
+    No analytics, and no requests to other sites with anything from the files.
+    Its `Content-Security-Policy` blocks them too.
+  - It has to work on phones, with a keyboard, and in light and dark mode.
+  - Its tests run the built website in a real browser, with `Bun.WebView`.
 - Money is whole cents, never floating-point dollars.
 - Times are New York local times without an offset, as in the newer exports.
   Don't use `Date` for them, since it would apply the computer's own time zone.
@@ -89,22 +96,6 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   Tests use made-up trips, which can be based on real ones:
   keep the patterns that matter, such as a week's order of rides and fares,
   but change the dates and times, and make up the card and reference numbers.
-
-## 5. Website
-
-- A static site on GitHub Pages, built with `bun build` and deployed by GitHub Actions from `main`.
-- Drop in or pick any number of files or folders: zips, `.csv`s, or a mix, overlapping or not.
-- List each file with its dates and trip count.
-  A bad one shows its error next to it, and doesn't stop the rest.
-- **Files never leave the browser**, and the page says so.
-  No analytics, and no requests to other sites with anything from the files.
-- Draw the graphs as SVG, from the same numbers as the CLI's, including rides, spending, and fare per ride by month and year.
-  - Hovering over a column shows its exact numbers, and so does tapping it or moving to it with the keyboard.
-  - Label the axes with round numbers, so values are easy to estimate without hovering.
-  - Mark partial months, and leave ones without data blank, as in the CLI.
-- Optionally remember the files in this browser, off by default, with a button to delete them.
-- A button to try it with made-up data, the same as the tests use.
-- It works on phones, with a keyboard, and in light and dark mode.
 
 ## 6. Download help on the website
 
@@ -170,5 +161,4 @@ If part of the year is missing from the exports, say so instead of showing low n
 
 ## Decide when we get there
 
-- **Web framework:** probably Preact, since it's small, but settle it at stage 5.
 - **Whether to make the browser extension:** after using the links in stage 6.
