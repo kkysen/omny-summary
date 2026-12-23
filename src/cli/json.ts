@@ -40,6 +40,10 @@ function fareCapJson(result: FareCapResult) {
     cappedFare,
     saved: uncappedFare - cappedFare,
     timesReached: capsHit,
+    isPass: cap.isPass ?? false,
+    fromMonday: cap.fromMonday ?? false,
+    rides: result.rides,
+    breakEvenRides: result.breakEvenRides,
   };
 }
 
@@ -74,6 +78,7 @@ export function summaryJson(summary: Summary, options: SummaryOptions): string {
     years: options.trends.years,
     months: options.trends.months,
     futureCardSavings: options.futureCard ? futureCardSavings(summary) : null,
+    rideChangePercent: options.rideChange,
     fareCaps: options.fareCaps.map(fareCapJson),
   };
   return `${JSON.stringify(json, null, 2)}\n`;

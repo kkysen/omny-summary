@@ -1,11 +1,19 @@
 import {
+  changeRides,
   COMPARED_CAPS,
+  FARE_CAP_PRESETS,
   type FareCap,
   simulateFareCap,
 } from "../core/fare-cap.ts";
 import { summarize } from "../core/summary.ts";
 import { type LocalDate, parseLocalDate } from "../core/time.ts";
 import { trends } from "../core/trends.ts";
+import { realFares } from "../core/weekly-cap.ts";
+import {
+  FARE_CAP_EXAMPLES,
+  fareCapText,
+  parseFareCap,
+} from "../display/fare-cap-text.ts";
 import { type Command, parseArguments } from "./command.ts";
 import { InputError, UsageError } from "./errors.ts";
 import { readFiles } from "./files.ts";
@@ -14,16 +22,31 @@ import { summaryJson } from "./json.ts";
 import { summaryText } from "./text.ts";
 import { TREND_CHOICES, type TrendChoice } from "./trends-text.ts";
 
-function parseFareCap(text: string): FareCap {
-  const match = /^\$(\d+)\/(\d+) days$/.exec(text);
-  const cap = Number(match?.[1]) * 100;
-  const days = Number(match?.[2]);
-  if (!(cap > 0 && days > 0)) {
+function parseFareCaps(text: string): FareCap[] {
+  if (text === "presets") {
+    return FARE_CAP_PRESETS.map(({ cap }) => cap);
+  }
+  const cap = parseFareCap(text);
+  if (cap === null) {
+    const examples = FARE_CAP_EXAMPLES.map((example) => `'${example}'`);
     throw new UsageError(
-      `invalid --fare-cap: ${JSON.stringify(text)}, expected something like '$123/45 days'`,
+      `invalid --fare-cap: ${JSON.stringify(text)}, expected presets, or something like ${examples.join(", ")}`,
     );
   }
-  return { days, cap, fare: null };
+  return [cap];
+}
+
+/** The most that rides can be changed by, in percent. */
+const MAX_RIDE_CHANGE = 300;
+
+function parseRideChange(text: string): number {
+  const change = Number(/^([+-]?\d{1,3})%$/.exec(text)?.[1] ?? NaN);
+  if (!(change > -100 && change <= MAX_RIDE_CHANGE)) {
+    throw new UsageError(
+      `invalid --ride-change: ${JSON.stringify(text)}, expected something like +20% or -20%, up to +${MAX_RIDE_CHANGE}%`,
+    );
+  }
+  return change;
 }
 
 function parseDate(option: string, text: string | undefined): LocalDate | null {
@@ -77,10 +100,12 @@ export const summaryCommand: Command = async (args, output) => {
     to: { type: "string" },
     trends: { type: "string", default: "main" },
     "fare-cap": { type: "string", multiple: true, default: [] },
+    "ride-change": { type: "string", default: "0%" },
     "future-card": { type: "boolean", default: false },
     json: { type: "boolean", default: false },
   });
-  const otherCaps = values["fare-cap"].map(parseFareCap);
+  const otherCaps = values["fare-cap"].flatMap(parseFareCaps);
+  const rideChange = parseRideChange(values["ride-change"]);
   const shownTrends = parseTrendChoice(values.trends);
 
   const range = {
@@ -97,12 +122,19 @@ export const summaryCommand: Command = async (args, output) => {
     files.flatMap((file) => file.exports),
     range,
   );
-  const fareCaps = [...COMPARED_CAPS, ...otherCaps].map((cap) =>
-    simulateFareCap(summary.allRides, cap, range),
+  const changedRides = changeRides(summary.allRides, rideChange);
+  // The presets have some of the ones that are always there.
+  const caps = new Map(
+    [...COMPARED_CAPS, ...otherCaps].map((cap) => [fareCapText(cap), cap]),
+  );
+  const fareCaps = [...caps.values()].map((cap) =>
+    simulateFareCap(changedRides, cap, range),
   );
   const options = {
     futureCard: values["future-card"],
     fareCaps,
+    rideChange,
+    changedFares: rideChange === 0 ? null : realFares(changedRides, range),
     trends: {
       years: trends(summary, "year"),
       months: trends(summary, "month"),

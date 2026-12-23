@@ -54,7 +54,14 @@ Options for summary:
                              and the fare per ride.
   --fare-cap '$123/45 days'  Also show what another cap would have cost,
                              using the fare on each trip's date.
+                             Add 'at $2.90' for that fare on every trip,
+                             or 'from Monday' for weeks that start then.
+                             '$132/30-day pass' is one paid for all at once,
+                             and 'no cap' is every trip at its full fare.
                              Can be given more than once.
+  --fare-cap presets         Also show the past caps, Reduced Fare,
+                             and unlimited MetroCards.
+  --ride-change=-20%         Estimate the other caps with fewer or more rides.
   --future-card              Also show what 5% back, plus $5 back for each
                              capped week, would have saved.
   --json                     Print the data for other programs, with money in cents.

@@ -7,7 +7,8 @@ import {
   type Summary,
 } from "../core/summary.ts";
 import { dateOf } from "../core/time.ts";
-import type { WeeklyCapDifference } from "../core/weekly-cap.ts";
+import type { realFares, WeeklyCapDifference } from "../core/weekly-cap.ts";
+import { fareCapName, PASS_NOTE } from "../display/fare-cap-text.ts";
 import {
   formatCount,
   formatDate,
@@ -15,6 +16,7 @@ import {
   formatMoney,
   formatPercent,
   formatPerRide,
+  formatRatio,
   formatTime,
   modeName,
 } from "../display/format.ts";
@@ -273,29 +275,23 @@ function futureCard(layout: Layout, summary: Summary): string {
 function fareCaps(
   layout: Layout,
   summary: Summary,
-  results: readonly FareCapResult[],
+  { fareCaps: results, rideChange, changedFares }: SummaryOptions,
 ): string {
-  const rideCount = summary.rides.length;
-  function row(
-    name: string,
-    fares: readonly Cents[],
-    cost: Cents,
-    saved: Cents,
-    capsHit: number,
-  ): Row {
-    return {
-      cells: [
-        name,
-        formatFares(fares),
-        formatCount(capsHit),
-        formatPerRide(cost, rideCount),
-        formatMoney(cost),
-        layout.style("green", formatMoney(saved)),
-        formatPercent(saved, cost + saved),
-      ],
-      bar: saved,
-    };
+  const rideCount = results[0]?.rides ?? 0;
+  const baseline = changedFares?.fare ?? summary.rideFare;
+  function comparison(cost: Cents): string {
+    const text = formatMoney(cost - baseline);
+    if (cost === baseline) {
+      return text;
+    }
+    return cost > baseline
+      ? layout.style("red", `+${text}`)
+      : layout.style("green", text);
   }
+  const hasBreakEven = results.filter(
+    ({ breakEvenRides }) => breakEvenRides !== null,
+  );
+  const compared = changedFares ? "vs. real caps" : "vs. paid";
   return layout.section(
     "Fare caps",
     layout.table(
@@ -305,37 +301,66 @@ function fareCaps(
         { header: "Reached", align: "right" },
         { header: "Per ride", align: "right" },
         { header: "Cost", align: "right" },
-        { header: "Saved", align: "right" },
-        { header: "", align: "right" },
+        { header: compared, align: "right" },
       ],
       [
-        row(
-          "What you paid",
-          summary.rides.map(({ time }) => fareOn(dateOf(time))),
-          summary.rideFare,
-          summary.fareCapSaved,
-          summary.weeksCapped,
-        ),
-        ...results.map(({ cap, fares, uncappedFare, cappedFare, capsHit }) =>
-          row(
-            `${formatMoney(cap.cap).replace(/\.00$/, "")}/${cap.days} days`,
-            fares,
-            cappedFare,
-            uncappedFare - cappedFare,
-            capsHit,
-          ),
-        ),
+        {
+          cells: [
+            changedFares ? "Real caps" : "What you paid",
+            formatFares(summary.rides.map(({ time }) => fareOn(dateOf(time)))),
+            formatCount(changedFares?.weeksCapped ?? summary.weeksCapped),
+            formatPerRide(baseline, rideCount),
+            formatMoney(baseline),
+            "",
+          ],
+          bar: baseline,
+        },
+        ...results.map(({ cap, fares, cappedFare, capsHit }) => ({
+          cells: [
+            fareCapName(cap),
+            formatFares(fares),
+            cap.cap === null ? "" : formatCount(capsHit),
+            formatPerRide(cappedFare, rideCount),
+            formatMoney(cappedFare),
+            comparison(cappedFare),
+          ],
+          bar: cappedFare,
+        })),
       ],
     ),
     layout.note(
       "What your subway and bus rides would have cost with other caps, without transfers.",
+    ),
+    results.some(({ cap }) => cap.isPass) ? layout.note(PASS_NOTE) : [],
+    rideChange === 0
+      ? []
+      : layout.note(
+          `This is an estimate for ${Math.abs(rideChange)}% ${rideChange > 0 ? "more" : "fewer"} rides, spread evenly over the days you rode.`,
+        ),
+    layout.table(
+      [{ header: "Cap" }, { header: "Fare" }, { header: "Worth it from" }],
+      hasBreakEven.map(({ cap, fares, breakEvenRides }) => ({
+        cells: [
+          fareCapName(cap),
+          formatMoney(fares.at(-1) ?? 0),
+          `${formatCount(breakEvenRides ?? 0)} rides in ${formatCount(cap.days)} ${cap.days === 1 ? "day" : "days"}`,
+        ],
+      })),
+    ),
+    layout.note(
+      `${rideChange === 0 ? "You averaged" : "That averages"} ${formatRatio(rideCount * 7, summary.days)} rides a week.`,
     ),
   );
 }
 
 export interface SummaryOptions {
   readonly futureCard: boolean;
+  /** With the rides changed by `rideChange`. */
   readonly fareCaps: readonly FareCapResult[];
+  /** In percent. */
+  readonly rideChange: number;
+  /** What the changed rides would really cost, or `null` if they're the same as the actual ones. */
+  readonly changedFares: ReturnType<typeof realFares> | null;
   readonly trends: Trends;
   readonly shownTrends: TrendChoice;
 }
@@ -353,6 +378,6 @@ export function summaryText(
     ...trendsText(layout, options.trends, options.shownTrends),
     weeklyCap(layout, summary),
     ...(options.futureCard ? [futureCard(layout, summary)] : []),
-    fareCaps(layout, summary, options.fareCaps),
+    fareCaps(layout, summary, options),
   ].join("\n");
 }

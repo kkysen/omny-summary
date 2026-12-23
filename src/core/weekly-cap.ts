@@ -108,6 +108,24 @@ function weeklyCapFares(
   return fares;
 }
 
+/** What `rides` should cost with the real fares and caps, and how many weeks reach the cap. */
+export function realFares(
+  rides: readonly Trip[],
+  range: DateRange = ALL_DATES,
+): { readonly fare: Cents; readonly weeksCapped: number } {
+  const expected = byCard(rides).flatMap((cardRides) =>
+    weeklyCapFares(cardRides).map(({ ride, expected }) => ({
+      ...ride,
+      fare: expected,
+    })),
+  );
+  const inRange = expected.filter(({ time }) => isInRange(range, time));
+  return {
+    fare: sum(inRange.map(({ fare }) => fare)),
+    weeksCapped: capReachedDates(inRange).length,
+  };
+}
+
 /** The rides in the week that starts with the first of `rides`. */
 function firstWeek(rides: readonly Trip[]): readonly Trip[] {
   const [first] = rides;

@@ -118,6 +118,14 @@ test.each([100, 80, 40])("a terminal with %d columns", async (columns) => {
   }
 });
 
+test("--fare-cap presets and --ride-change", async () => {
+  const args = ["--fare-cap", "presets", "--ride-change", "+100%"];
+  const { stdout, exitCode } = await omny("summary", "new.zip", ...args);
+  expect(exitCode).toBe(0);
+  const section = stdout.slice(stdout.indexOf("Fare caps"));
+  expect(section).toMatchSnapshot();
+});
+
 test("--trends", async () => {
   const run = (...args: string[]) =>
     omnyInTerminal(80, { NO_COLOR: "1" }, "summary", ...args);
@@ -155,6 +163,8 @@ test.each([
   [["import", "new.zip", "--json"], "--json"],
   [["summary", "new.zip", "--fare-cap", "$5"], 'invalid --fare-cap: "$5"'],
   [["summary", "new.zip", "--fare-cap", "$5/0 days"], "invalid --fare-cap"],
+  [["summary", "new.zip", "--ride-change=-100%"], "invalid --ride-change"],
+  [["summary", "new.zip", "--ride-change", "20"], "invalid --ride-change"],
   [["summary", "new.zip", "--from", "2026-02-30"], 'invalid --from: "2026-02'],
   [["summary", "new.zip", "--to", "1/1/26"], 'invalid --to: "1/1/26"'],
   [
