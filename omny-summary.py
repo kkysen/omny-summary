@@ -22,24 +22,44 @@ import typer
 from typer import Argument, Option
 
 
-# The base fare and weekly cap from each date on, newest first.
+@dataclass(frozen=True)
+class FareRules:
+    start: date
+    fare: Decimal
+    weekly_cap: Decimal
+    monday_weeks: bool
+    """If weeks for the cap are Monday to Sunday, not 7 days from the first ride."""
+
+
+# Newest first.
 FARES = [
-    (date(2026, 1, 4), Decimal("3.00"), Decimal(35)),
-    (date(2023, 8, 20), Decimal("2.90"), Decimal(34)),
+    FareRules(date(2026, 1, 4), Decimal("3.00"), Decimal(35), monday_weeks=False),
+    FareRules(date(2023, 8, 20), Decimal("2.90"), Decimal(34), monday_weeks=False),
+    FareRules(date(2022, 2, 28), Decimal("2.75"), Decimal(33), monday_weeks=True),
+    # OMNY launched without a cap.
+    FareRules(
+        date(2019, 5, 31), Decimal("2.75"), Decimal("Infinity"), monday_weeks=False
+    ),
 ]
 
 WEEKLY_CAP_TRIP = "Free Trip – Weekly Fare Cap"
 
 
-def fare_and_weekly_cap_on(day: date) -> tuple[Decimal, Decimal]:
-    for start, fare, weekly_cap in FARES:
-        if day >= start:
-            return fare, weekly_cap
-    raise ValueError(f"no known fare for {day}, before {FARES[-1][0]}")
+def fare_rules_on(day: date) -> FareRules:
+    for rules in FARES:
+        if day >= rules.start:
+            return rules
+    raise ValueError(f"no known fare for {day}, before {FARES[-1].start}")
 
 
 def fare_on(day: date) -> Decimal:
-    return fare_and_weekly_cap_on(day)[0]
+    return fare_rules_on(day).fare
+
+
+def is_in_week(first: date, day: date) -> bool:
+    """If `day` is in the weekly cap's week whose first ride is on `first`."""
+    days = 7 - first.weekday() if fare_rules_on(first).monday_weeks else 7
+    return (day - first).days < days
 
 
 def round_to_cent(amount: Decimal) -> Decimal:
@@ -254,7 +274,8 @@ def weekly_cap_fares(
 ) -> list[Decimal]:
     """
     The fares that OMNY's weekly cap should give one card's `rides`.
-    A week is 7 days, starting on the first ride after the last week.
+    A week is 7 days, starting on the first ride after the last week,
+    except that weeks were Monday to Sunday until 2023-08-20.
     With `skip_if_no_longer_free`, rides that were free but wouldn't have been are left out,
     since they may have been taken only because they were free.
     """
@@ -263,9 +284,11 @@ def weekly_cap_fares(
     spent = Decimal(0)
     for ride in rides:
         day = ride.time.date()
-        is_new_week = first is None or (day - first).days >= 7
-        full_fare, cap = fare_and_weekly_cap_on(day)
-        fare = min(full_fare, cap if is_new_week else cap - spent)
+        is_new_week = first is None or not is_in_week(first, day)
+        rules = fare_rules_on(day)
+        fare = min(
+            rules.fare, rules.weekly_cap if is_new_week else rules.weekly_cap - spent
+        )
         if skip_if_no_longer_free and ride.fare == 0 and fare > 0:
             continue
         if is_new_week:
@@ -279,7 +302,7 @@ def weekly_cap_fares(
 def week_from(rides: list[Ride], start: int) -> list[Ride]:
     """The rides in the week that starts with `rides[start]`."""
     first = rides[start].time.date()
-    return [ride for ride in rides[start:] if (ride.time.date() - first).days < 7]
+    return [ride for ride in rides[start:] if is_in_week(first, ride.time.date())]
 
 
 def matches_weekly_cap(week: list[Ride]) -> bool:
