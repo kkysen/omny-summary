@@ -151,11 +151,24 @@ class FareCap:
         )
 
 
-def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap]):
-    df["Trip Time"] = pd.to_datetime(df["Trip Time"]).dt.tz_convert(
-        ZoneInfo("America/New_York")
-    )
+def read_trip_history(path: Path) -> DataFrame:
+    if is_zipfile(path):
+        with ZipFile(path) as zip:
+            with zip.open("trip_history.csv") as f:
+                df = pd.read_csv(f)
+    else:
+        df = pd.read_csv(path)
 
+    # Older exports have UTC times with an offset, newer ones have New York times without one.
+    # Convert to the latter.
+    times = pd.to_datetime(df["Trip Time"])
+    if times.dt.tz is not None:
+        times = times.dt.tz_convert(ZoneInfo("America/New_York")).dt.tz_localize(None)
+    df["Trip Time"] = times
+    return df
+
+
+def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap]):
     weekly_cap = FareCap(days=7, cap=34)
     monthly_cap = FareCap(days=30, cap=132)
     new_weekly_cap = FareCap(days=7, cap=35, fare=Decimal("3.00"))
@@ -168,8 +181,8 @@ def omny_summary(df: DataFrame, future_card: bool, other_fare_caps: list[FareCap
     print(f"{len(df)} trips in {total_days} days")
     print()
 
-    print(f"first: {first_trip_time.strftime("%m/%d/%Y %I:%M %p")}")
-    print(f" last: {last_trip_time.strftime("%m/%d/%Y %I:%M %p")}")
+    print(f"first: {first_trip_time.strftime('%m/%d/%Y %I:%M %p')}")
+    print(f" last: {last_trip_time.strftime('%m/%d/%Y %I:%M %p')}")
     print()
 
     mode = df["Mode"].value_counts().rename(index={"Light Rail": "JFK AirTrain"})
@@ -235,13 +248,7 @@ def main(
         default=[], help="custom fare cap in the format $123/45 days"
     ),
 ):
-    if is_zipfile(trip_history_path):
-        with ZipFile(trip_history_path) as zip:
-            with zip.open("trip_history.csv") as f:
-                df = pd.read_csv(f)
-    else:
-        df = pd.read_csv(trip_history_path)
-
+    df = read_trip_history(trip_history_path)
     fare_caps = [FareCap.parse(cap) for cap in fare_cap]
     omny_summary(df, future_card=future_card, other_fare_caps=fare_caps)
 
