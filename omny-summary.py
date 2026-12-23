@@ -8,7 +8,7 @@
 # ///
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from pathlib import Path
@@ -156,6 +156,21 @@ class FareCap:
         )
 
 
+def read_requested_period(zip: ZipFile) -> tuple[Timestamp, Timestamp]:
+    """The period an export covers, which can start before its first trip and end after its last."""
+    meta = zip.read("meta.txt").decode()
+    # `From` is the later one.
+    match = re.search(r"From: ([-\d]+ [:\d]+)\s+To: ([-\d]+ [:\d]+)", meta)
+    if not match:
+        raise ValueError(f"invalid meta.txt: {meta!r}")
+    end, start = (Timestamp(time) for time in match.groups())
+    # The requested end can be after the export was made, which is in UTC.
+    made = datetime(
+        *zip.getinfo("trip_history.csv").date_time, tzinfo=timezone.utc
+    ).astimezone(ZoneInfo("America/New_York"))
+    return start, min(end, Timestamp(made.replace(tzinfo=None)))
+
+
 def read_trip_history(path: Path) -> DataFrame:
     # Card and reference numbers are identifiers, not numbers.
     dtype = {"Reference": str, "Transit Account #": str}
@@ -163,8 +178,10 @@ def read_trip_history(path: Path) -> DataFrame:
         with ZipFile(path) as zip:
             with zip.open("trip_history.csv") as f:
                 df = pd.read_csv(f, dtype=dtype)
+            requested_period = read_requested_period(zip)
     else:
         df = pd.read_csv(path, dtype=dtype)
+        requested_period = None
 
     # Older exports have UTC times with an offset, newer ones have New York times without one.
     # Convert to the latter.
@@ -173,6 +190,7 @@ def read_trip_history(path: Path) -> DataFrame:
         times = times.dt.tz_convert(ZoneInfo("America/New_York")).dt.tz_localize(None)
     df["Trip Time"] = times
     df["Fare"] = df["Fare Amount ($)"].str.replace("$", "", regex=False).apply(Decimal)
+    df.attrs["requested period"] = requested_period
     return df
 
 
@@ -194,11 +212,20 @@ def combine_trip_histories(dfs: list[DataFrame]) -> DataFrame:
 
 
 def covered_periods(dfs: list[DataFrame]) -> list[tuple[Timestamp, Timestamp]]:
-    """The periods the exports cover, from first to last trip, with overlapping ones merged."""
+    """
+    The periods the exports cover, with overlapping ones merged.
+    They're limited to between the first and last trip.
+    `.csv`s don't say what period they cover, so use their first and last trips.
+    """
+    first_trip = min(df["Trip Time"].min() for df in dfs)
+    last_trip = max(df["Trip Time"].max() for df in dfs)
     periods: list[tuple[Timestamp, Timestamp]] = []
     for start, end in sorted(
-        (df["Trip Time"].min(), df["Trip Time"].max()) for df in dfs
+        df.attrs["requested period"] or (df["Trip Time"].min(), df["Trip Time"].max())
+        for df in dfs
     ):
+        start = max(start, first_trip)
+        end = min(end, last_trip)
         if periods and start <= periods[-1][1]:
             periods[-1] = (periods[-1][0], max(periods[-1][1], end))
         else:
@@ -408,6 +435,9 @@ def print_weekly_cap_check(check: WeeklyCapCheck):
 def omny_summary(
     dfs: list[DataFrame], future_card: bool, other_fare_caps: list[FareCap]
 ):
+    dfs = [df for df in dfs if not df.empty]
+    if not dfs:
+        raise ValueError("no trips in any export")
     df = combine_trip_histories(dfs)
 
     weekly_cap = FareCap(days=7, cap=34, fare=Decimal("2.90"))
