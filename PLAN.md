@@ -1,6 +1,6 @@
 # Plan
 
-Turn `omny-summary.py` into a TypeScript project that runs in two places from the same code:
+A TypeScript project that runs in two places from the same code:
 
 - **A CLI**, run locally with Bun, that downloads your whole OMNY history and prints a good-looking summary.
 - **A website** on GitHub Pages, where you drop in your OMNY files and see the same summary, with controls to try other fares and caps.
@@ -11,11 +11,10 @@ Once those work, add **OMNY Wrapped** to both.
 
 Each stage works on its own and is committed in pieces, one commit per separate change.
 Everything except Wrapped comes first.
+This has only what's left: remove a stage once it's done.
 
 | Stage | What                                                                    | Done when                                                            |
 | ----- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 0     | Fix the Python script                                                   | Done                                                                 |
-| 1     | [Port to Bun and TypeScript](#1-port-to-bun-and-typescript)             | Its numbers match the Python script's on every export                |
 | 2     | [Prettier CLI](#2-prettier-cli)                                         | The summary is easy to read, and works in a pipe                     |
 | 3     | [Organize the exports](#3-organize-the-exports)                         | One folder holds the whole history, and adding a file is one command |
 | 4     | [Download everything from the CLI](#4-download-everything-from-the-cli) | One command gets the whole history, and can resume after a failure   |
@@ -66,57 +65,23 @@ Caps are per card.
 Transfers and group trips don't count toward them.
 OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is for.
 
-## 1. Port to Bun and TypeScript
+## How it's built
 
-A straight port, with no new features, so any difference is a bug.
-
-- One package with three parts:
-  - `src/core/`: parsing, combining, fares, caps, and stats.
-    No Bun, Node, or browser APIs, so both the CLI and the website can use it.
-  - `src/cli/`: arguments, files, and printing.
-  - `src/web/`: the website, from stage 5.
-- `src/core/` returns data, not text. The CLI and website each decide how to show it.
+- `src/core/`: parsing, combining, fares, caps, and stats.
+  No Bun, Node, or browser-page APIs, so both the CLI and the website can use it.
+  It returns data, not text. The CLI and website each decide how to show it.
+- `src/cli/`: arguments, files, and printing.
+- `src/web/`: the website, from stage 5.
 - Money is whole cents, never floating-point dollars.
 - Times are New York local times without an offset, as in the newer exports.
   Don't use `Date` for them, since it would apply the computer's own time zone.
-- Input can be zips, `.csv`s, or a mix, in any order, overlapping or not.
-  Zips with several exports inside work too.
-- A bad file gives an error that names the file and says what's wrong with it.
-- Strict TypeScript, with outside data checked when it's read.
-
-**Tools**
-
-Use what Bun has built in for as much as possible, and add a package only when Bun can't do the job.
-Bun 1.5 has:
-
-| For                                | Use                                                         |
-| ---------------------------------- | ----------------------------------------------------------- |
-| Type checking                      | `bun check`                                                 |
-| Linting                            | `bun lint`, with `--type-aware`                             |
-| Formatting                         | `bun fmt`                                                   |
-| Tests                              | `bun test`, with `--coverage`                               |
-| Running from source                | `bun run`                                                   |
-| A standalone CLI, only if worth it | `bun compile`, which compiles ahead of time to machine code |
-| Building the website               | `bun build`, with `--target=browser`                        |
-
-- Run the CLI from source by default.
-  Time it against `bun compile` once the port works, and compile only if that's noticeably faster for us.
-  It's experimental, so if we use it, check that its output matches running from source.
-- If we distribute the CLI later, reconsider compiling it then, so people don't need Bun installed.
-- Pin the Bun version, so these work the same locally and on GitHub Actions.
-
-**Tests**
-
+- Use what Bun has built in for as much as possible, and add a package only when Bun can't do the job.
+- Run the CLI from source.
+  Compiling it isn't noticeably faster, but reconsider it if we distribute the CLI, so people don't need Bun installed.
 - The repo is public, so **never commit real exports**.
   Tests use made-up trips, which can be based on real ones:
   keep the patterns that matter, such as a week's order of rides and fares,
   but change the dates and times, and make up the card and reference numbers.
-- Cover both time formats, overlaps, gaps, empty exports, the repeated hour when daylight saving time ends,
-  each fare and cap change, and each kind of weekly cap difference.
-- Compare with the Python script on real exports locally, using a script that reads them from outside the repo.
-- Run `bun check`, `bun lint`, `bun fmt --check`, and `bun test` on GitHub Actions.
-
-Remove `omny-summary.py` once the numbers match.
 
 ## 2. Prettier CLI
 
@@ -215,7 +180,7 @@ Mostly for the website, with matching options in the CLI.
 - Last, a "what if I rode more or less" slider.
   A different cap would change how someone rides, and it has to add or remove rides, so label it as an estimate.
 
-The Python script's `--future-card` savings and `--fare-cap` carry over too.
+The CLI's `--future-card` savings and `--fare-cap` carry over too.
 
 ## 8. More in the summary
 
