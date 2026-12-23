@@ -85,6 +85,20 @@ export function missingPieces(
   }
 }
 
+/**
+ * Everything, even what the exports already cover.
+ * Exports can be missing trips on cards that were added to the account later.
+ */
+export function allPieces(exports: readonly Export[], now: LocalTime): Piece[] {
+  const gaps = missingPieces(exports, now).filter(({ fillsGap }) => fillsGap);
+  return missingPieces([], now).map((piece, i) => ({
+    ...piece,
+    fillsGap:
+      i > 0 &&
+      gaps.some(({ from, until }) => from < piece.until && piece.from < until),
+  }));
+}
+
 /** The link to download a piece, which only works in a browser that's signed in to OMNY. */
 export function downloadUrl({ from, until }: Piece, site = OMNY): string {
   const url = new URL("/download-history/csv/Trips", site);

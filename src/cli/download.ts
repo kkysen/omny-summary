@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 
 import { combineTrips, ReferenceConflictError } from "../core/combine.ts";
 import {
+  allPieces,
   downloadUrl,
   missingPieces,
   type Piece,
@@ -209,6 +210,7 @@ async function openOmny(browser: string | undefined): Promise<Site> {
 export const downloadCommand: Command = async (args, output) => {
   const { values, positionals } = parseArguments(args, {
     ...FOLDER_OPTION,
+    all: { type: "boolean", default: false },
     browser: { type: "string" },
   });
   if (positionals.length > 0) {
@@ -217,7 +219,10 @@ export const downloadCommand: Command = async (args, output) => {
   const folder = await findFolder(values.folder);
   const kept = await readFiles(await listFolder(folder));
   const exports = kept.flatMap((file) => file.exports);
-  const pieces = missingPieces(exports, newYorkTime(Date.now()));
+  const pieces = (values.all ? allPieces : missingPieces)(
+    exports,
+    newYorkTime(Date.now()),
+  );
   const site = await openOmny(values.browser);
   await makeFolder(folder);
   const progress = new Progress(

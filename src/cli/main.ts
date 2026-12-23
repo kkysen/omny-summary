@@ -36,6 +36,9 @@ Options:
   -h, --help                 Show this help.
 
 Options for download:
+  --all                      Download everything again, not only what's missing.
+                             Use it after adding a card to your OMNY account,
+                             since older exports may not have its trips.
   --browser <path>           Use this browser: Chrome, or one based on it.
                              The default is the first one found.
 

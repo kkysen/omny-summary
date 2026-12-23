@@ -8,6 +8,7 @@ import { downloadPieces } from "../src/cli/download.ts";
 import type { Reply, Site } from "../src/cli/omny-site.ts";
 import type { PieceState } from "../src/cli/progress.ts";
 import {
+  allPieces,
   downloadUrl,
   missingPieces,
   type Piece,
@@ -75,6 +76,19 @@ describe("missingPieces", () => {
       missingPieces([], NOW),
     );
   });
+});
+
+test("allPieces only fills gaps in what the exports cover", async () => {
+  expect(allPieces([], NOW)).toEqual(missingPieces([], NOW));
+  const exports = [
+    await exportOf("2019-05-31", "2021-01-01"),
+    await exportOf("2021-02-01", "2026-06-11", "2024-01-01 08:00"),
+  ];
+  const pieces = allPieces(exports, NOW);
+  expect(pieces).toHaveLength(missingPieces([], NOW).length);
+  expect(pieces.filter(({ fillsGap }) => fillsGap)).toEqual([
+    piece("2020-06-17", "2021-06-17"),
+  ]);
 });
 
 test("downloadUrl uses New York's offset on each day", () => {
