@@ -275,6 +275,50 @@ export function currentWeeks(
   });
 }
 
+/** A week that reached the cap, as OMNY charged it. */
+export interface CappedWeek {
+  /** The first ride's time. */
+  readonly first: LocalTime;
+  /** When the ride that reached the cap was. */
+  readonly reached: LocalTime;
+  readonly rides: number;
+  readonly freeRides: number;
+  readonly saved: Cents;
+}
+
+/** Oldest first for each card. `rides` and `periods` should be all of them, since weeks can start in another year. */
+export function cappedWeeks(
+  rides: readonly Trip[],
+  periods: readonly Period[],
+): CappedWeek[] {
+  return byCard(rides).flatMap((cardRides) =>
+    periods.flatMap((period) => {
+      const inPeriod = cardRides.filter(
+        ({ time }) => time >= period.start && time <= period.end,
+      );
+      return splitWeeks(skipPartialWeek(inPeriod, period)).flatMap(
+        ({ rides: week }): CappedWeek[] => {
+          const [first] = week;
+          const full = (ride: Trip) => fareOn(dateOf(ride.time));
+          const reached = week.find((ride) => ride.fare < full(ride));
+          if (!first || !reached) {
+            return [];
+          }
+          return [
+            {
+              first: first.time,
+              reached: reached.time,
+              rides: week.length,
+              freeRides: week.filter(({ fare }) => fare === 0).length,
+              saved: sum(week.map((ride) => full(ride) - ride.fare)),
+            },
+          ];
+        },
+      );
+    }),
+  );
+}
+
 /** The part of `difference` in the range, if there is any. */
 function limitDifference(
   difference: WeeklyCapDifference,

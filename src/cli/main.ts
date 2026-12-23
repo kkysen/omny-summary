@@ -10,6 +10,7 @@ import { importCommand } from "./import.ts";
 import type { Output } from "./layout.ts";
 import { statusCommand } from "./status.ts";
 import { summaryCommand } from "./summary.ts";
+import { wrappedCommand } from "./wrapped.ts";
 
 const USAGE = `\
 Usage: omny <command> [options]
@@ -22,6 +23,7 @@ Commands:
                       To sign in with Google, use --my-browser.
   summary [files...]  Summarize your OMNY trip history, from the files given,
                       or from the folder your exports are kept in.
+  wrapped [files...]  Look back on a year of rides, or this one so far.
   import <files...>   Copy exports into that folder, named by their dates.
                       The originals aren't changed.
   status              Show what the exports in the folder cover, and any gaps.
@@ -66,12 +68,17 @@ Options for summary:
                              capped week, would have saved.
   --json                     Print the data for other programs, with money in cents.
 
+Options for wrapped:
+  --year YYYY                The year to show. The default is this one,
+                             or the newest one with trips.
+
 Colors and bars are only used in a terminal. Set $NO_COLOR to turn colors off there too.
 `;
 
 const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["download", downloadCommand],
   ["summary", summaryCommand],
+  ["wrapped", wrappedCommand],
   ["import", importCommand],
   ["status", statusCommand],
   ["folder", folderCommand],

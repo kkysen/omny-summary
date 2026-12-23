@@ -126,6 +126,26 @@ test("--fare-cap presets and --ride-change", async () => {
   expect(section).toMatchSnapshot();
 });
 
+test("wrapped", async () => {
+  const args = ["new.zip", "old.csv", "--year", "2025"];
+  const { stdout, stderr, exitCode } = await omny("wrapped", ...args);
+  expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
+  expect(stdout).toMatchSnapshot();
+  expect(await omny("wrapped", "new.zip", "--year", "2020")).toEqual({
+    stdout: "",
+    stderr: "no trips in any export from 2020-01-01 to 2020-12-31\n",
+    exitCode: 1,
+  });
+});
+
+test.each([100, 80, 40])("wrapped with %d columns", async (columns) => {
+  const text = await omnyInTerminal(columns, {}, "wrapped", "new.zip");
+  expect(text).toContain("Every day");
+  for (const line of text.split("\n")) {
+    expect(Bun.stringWidth(line)).toBeLessThanOrEqual(columns);
+  }
+});
+
 test("--trends", async () => {
   const run = (...args: string[]) =>
     omnyInTerminal(80, { NO_COLOR: "1" }, "summary", ...args);
@@ -155,7 +175,8 @@ test("every bad file is listed", async () => {
 
 test.each([
   [[], "missing a command"],
-  [["wrapped"], "unknown command: wrapped"],
+  [["unwrapped"], "unknown command: unwrapped"],
+  [["wrapped", "new.zip", "--year", "26"], 'invalid --year: "26"'],
   [["import"], "missing files to import"],
   [["status", "new.zip"], "omny status doesn't take files"],
   [["folder", "a", "b"], "omny folder takes only one folder"],

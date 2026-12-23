@@ -42,6 +42,12 @@ export interface HeatmapRow {
   readonly values: readonly number[];
 }
 
+export interface CalendarRow {
+  readonly label: string;
+  /** One for each week. `null` is a day without data. */
+  readonly values: readonly (number | null)[];
+}
+
 /** From the fewest to the most. */
 const SHADES = ["░", "▒", "▓", "█"];
 
@@ -72,6 +78,14 @@ export function bar(value: number, max: number, width: number): string {
 function pad(text: string, width: number, align?: "right"): string {
   const padding = " ".repeat(Math.max(0, width - Bun.stringWidth(text)));
   return align === "right" ? padding + text : text + padding;
+}
+
+function shade(value: number, max: number, width = 1): string {
+  return value === 0
+    ? "·".padEnd(width)
+    : (SHADES[Math.ceil((value / max) * SHADES.length) - 1] ?? "").repeat(
+        width,
+      );
 }
 
 function sumWidths(widths: readonly number[]): number {
@@ -197,12 +211,6 @@ export class Layout {
     const left = INDENT.length + labelWidth + GAP.length;
     const cellWidth = left + 24 * 2 <= width ? 2 : 1;
     const max = Math.max(1, ...rows.flatMap(({ values }) => values));
-    const shade = (value: number) =>
-      value === 0
-        ? "·".padEnd(cellWidth)
-        : (SHADES[Math.ceil((value / max) * SHADES.length) - 1] ?? "").repeat(
-            cellWidth,
-          );
     // Every 6 hours, which is as many as always fit.
     const axis = [0, 6, 12, 18]
       .map((hour) => hourName(hour).padEnd(6 * cellWidth))
@@ -214,9 +222,62 @@ export class Layout {
           INDENT +
           pad(label, labelWidth) +
           GAP +
-          this.style("cyan", values.map(shade).join("").trimEnd()),
+          this.style(
+            "cyan",
+            values
+              .map((value) => shade(value, max, cellWidth))
+              .join("")
+              .trimEnd(),
+          ),
       ),
     ];
+  }
+
+  /**
+   * A shaded cell for each week of each row, where `null` is one without data.
+   * If they don't fit next to each other, the later ones are below. Only for a terminal.
+   */
+  calendar(
+    rows: readonly CalendarRow[],
+    labels: readonly { readonly text: string; readonly at: number }[],
+  ): string[] {
+    const labelWidth = Math.max(...rows.map(({ label }) => label.length));
+    const left = INDENT.length + labelWidth + GAP.length;
+    const weeks = Math.max(...rows.map(({ values }) => values.length));
+    const max = Math.max(
+      1,
+      ...rows.flatMap(({ values }) => values.map((value) => value ?? 0)),
+    );
+    const room = Math.max(1, (this.output.width ?? Infinity) - left);
+    // Parts of the same size look better than a full one and what's left of it.
+    const perPart = Math.ceil(weeks / Math.ceil(weeks / room));
+    const lines: string[] = [];
+    for (let start = 0; start < weeks; start += perPart) {
+      let axis = "";
+      for (const { text, at } of labels) {
+        const column = at - start;
+        const isInPart = column >= 0 && column + text.length <= perPart;
+        if (isInPart && (axis === "" || column > axis.length)) {
+          axis = axis.padEnd(column) + text;
+        }
+      }
+      lines.push(
+        ...(start > 0 ? [""] : []),
+        this.style("dim", " ".repeat(left) + axis),
+        ...rows.map(({ label, values }) => {
+          const cells = values
+            .slice(start, start + perPart)
+            .map((value) => (value === null ? " " : shade(value, max)));
+          return (
+            INDENT +
+            pad(label, labelWidth) +
+            GAP +
+            this.style("cyan", cells.join("").trimEnd())
+          ).trimEnd();
+        }),
+      );
+    }
+    return lines;
   }
 
   style(style: Style, text: string): string {

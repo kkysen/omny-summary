@@ -20,9 +20,9 @@ import {
   parseFareCap,
 } from "../display/fare-cap-text.ts";
 import { type Command, parseArguments } from "./command.ts";
-import { InputError, UsageError } from "./errors.ts";
+import { UsageError } from "./errors.ts";
 import { readFiles } from "./files.ts";
-import { findFolder, FOLDER_OPTION, listFolder } from "./folder.ts";
+import { findFiles, FOLDER_OPTION } from "./folder.ts";
 import { summaryJson } from "./json.ts";
 import { summaryText } from "./text.ts";
 import { TREND_CHOICES, type TrendChoice } from "./trends-text.ts";
@@ -75,27 +75,6 @@ function parseTrendChoice(text: string): TrendChoice {
     );
   }
   return choice;
-}
-
-/** The files given, or the ones in the folder. */
-async function findFiles(
-  paths: readonly string[],
-  folderOption: string | undefined,
-): Promise<readonly string[]> {
-  if (paths.length > 0) {
-    if (folderOption !== undefined) {
-      throw new UsageError("--folder can't be used with files");
-    }
-    return paths;
-  }
-  const folder = await findFolder(folderOption);
-  const found = await listFolder(folder);
-  if (found.length === 0) {
-    throw new InputError(
-      `no exports in ${folder}, so add some with \`omny import <files>\``,
-    );
-  }
-  return found;
 }
 
 export const summaryCommand: Command = async (args, output) => {

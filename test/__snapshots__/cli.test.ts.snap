@@ -530,3 +530,68 @@ exports[`--fare-cap presets and --ride-change 1`] = `
   That averages 14.0 rides a week.
 "
 `;
+
+exports[`wrapped 1`] = `
+"Your 2025
+  You're an All-Rounder. No one kind of ride stood out.
+
+  Your exports are missing 364 days of 2025, so the real numbers are higher: Jan 1 to Nov 30; Dec 2 to Dec 31.
+
+Your rides
+  Rides           1              on 1 day
+  Per day         1.0            over 1 day
+  Busiest day     Mon, Dec 1     1 ride
+  Busiest week    Week of Dec 1  1 ride
+  Busiest month   Dec            1 ride
+  Longest streak  1 day          Dec 1
+
+Your hours
+  Hour   Mon  Tue  Wed  Thu  Fri  Sat  Sun
+  12 AM    0    0    0    0    0    0    0
+  1 AM     0    0    0    0    0    0    0
+  2 AM     0    0    0    0    0    0    0
+  3 AM     0    0    0    0    0    0    0
+  4 AM     0    0    0    0    0    0    0
+  5 AM     0    0    0    0    0    0    0
+  6 AM     0    0    0    0    0    0    0
+  7 AM     0    0    0    0    0    0    0
+  8 AM     0    0    0    0    0    0    0
+  9 AM     0    0    0    0    0    0    0
+  10 AM    0    0    0    0    0    0    0
+  11 AM    0    0    0    0    0    0    0
+  12 PM    0    0    0    0    0    0    0
+  1 PM     0    0    0    0    0    0    0
+  2 PM     1    0    0    0    0    0    0
+  3 PM     0    0    0    0    0    0    0
+  4 PM     0    0    0    0    0    0    0
+  5 PM     0    0    0    0    0    0    0
+  6 PM     0    0    0    0    0    0    0
+  7 PM     0    0    0    0    0    0    0
+  8 PM     0    0    0    0    0    0    0
+  9 PM     0    0    0    0    0    0    0
+  10 PM    0    0    0    0    0    0    0
+  11 PM    0    0    0    0    0    0    0
+
+When you rode
+  Favorite hour     2 PM     1 ride
+  Late-night rides  0        from midnight to 5 AM
+  Earliest ride     2:00 PM  on Mon, Dec 1
+  Latest ride       2:00 PM  on Mon, Dec 1
+
+Money
+  Paid      $11.40  for 2 trips
+  Per ride  $2.90   on the subway and buses
+
+Free rides
+  Free rides               0      in 0 capped weeks
+  Saved by the weekly cap  $0.00  compared to full fares
+
+Your style
+  Style          Your rides  Needs  That were
+  Night Owl            0.0%    20%  from 10 PM to 5 AM
+  Early Bird           0.0%    20%  from 5 AM to 8 AM
+  Commuter             0.0%    45%  on weekdays from 7 to 10 AM or 4 to 7 PM
+  Weekend Rider        0.0%    40%  on weekends
+  Bus Fan              0.0%    50%  on buses
+"
+`;

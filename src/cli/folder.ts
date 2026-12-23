@@ -154,3 +154,24 @@ export const folderCommand: Command = async (args) => {
   await writeWhole(settingsPath(), `${JSON.stringify({ folder }, null, 2)}\n`);
   return { text: `Your exports are now kept in ${folder}\n` };
 };
+
+/** The files given, or the ones in the folder. */
+export async function findFiles(
+  paths: readonly string[],
+  folderOption: string | undefined,
+): Promise<readonly string[]> {
+  if (paths.length > 0) {
+    if (folderOption !== undefined) {
+      throw new UsageError("--folder can't be used with files");
+    }
+    return paths;
+  }
+  const folder = await findFolder(folderOption);
+  const found = await listFolder(folder);
+  if (found.length === 0) {
+    throw new InputError(
+      `no exports in ${folder}, so add some with \`omny import <files>\``,
+    );
+  }
+  return found;
+}

@@ -33,7 +33,7 @@ export interface TrendPoint {
 const NAME_LENGTH = { year: 4, month: 7 } as const;
 
 /** Every date there's data for, in order. */
-function coveredDates(periods: readonly Period[]): Set<LocalDate> {
+export function coveredDates(periods: readonly Period[]): Set<LocalDate> {
   const dates = new Set<LocalDate>();
   for (const { start, end } of periods) {
     const last = dateOf(end);

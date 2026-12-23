@@ -39,6 +39,8 @@ export interface Summary {
   readonly allRides: readonly Trip[];
   /** What the exports cover, oldest first. There are gaps between them. */
   readonly periods: readonly Period[];
+  /** `periods` for every date, like `allRides`. */
+  readonly allPeriods: readonly Period[];
   /** Without the gaps. */
   readonly days: number;
   /** Most common first, like all of the counts. */
@@ -128,6 +130,7 @@ export function summarize(
     rides,
     allRides,
     periods,
+    allPeriods,
     days: sum(
       periods.map(({ start, end }) => Math.round(daysBetween(start, end))),
     ),
