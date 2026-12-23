@@ -7,8 +7,9 @@
     "omny": "src/cli/main.ts"
   },
   "scripts": {
-    "check": "bun check --no-script && bun check --no-script -p src/core",
-    "omny": "bun src/cli/main.ts"
+    "check": "bun check --no-script && bun check --no-script -p src/core && bun check --no-script -p src/web",
+    "omny": "bun src/cli/main.ts",
+    "build": "bun build src/web/index.html --production --outdir dist"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"
@@ -16,5 +17,8 @@
   "engines": {
     "bun": "1.5.0"
   },
-  "packageManager": "bun@1.5.0"
+  "packageManager": "bun@1.5.0",
+  "dependencies": {
+    "preact": "11.3.0"
+  }
 }

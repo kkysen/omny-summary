@@ -1,0 +1,196 @@
+/** Tests of the built website in a real browser. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { csv, omnyZip } from "./exports.ts";
+
+let dir: string;
+let server: Bun.Server<undefined>;
+let view: Bun.WebView;
+/** The path of everything the page asked for. */
+const requests: string[] = [];
+
+const ZIP = omnyZip({
+  from: "2025-05-10",
+  to: "2025-03-01",
+  rows: [
+    { time: "2025-05-04 12:30:00", fare: 290, mode: "Bus" },
+    { time: "2025-03-03 08:05:00", fare: 290 },
+    { time: "2025-03-03 08:00:00", fare: 290 },
+  ],
+});
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), "omny-web-test-"));
+  const build = Bun.spawn(["bun", "run", "build", "--outdir", dir], {
+    cwd: join(import.meta.dir, ".."),
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  if ((await build.exited) !== 0) {
+    throw new Error(await build.stderr.text());
+  }
+  server = Bun.serve({
+    port: 0,
+    // GitHub Pages has the website in a folder, so its links have to be relative.
+    fetch: (request) => {
+      const { pathname } = new URL(request.url);
+      requests.push(pathname);
+      const name = pathname.replace(/^\/omny-summary\//, "") || "index.html";
+      return new Response(Bun.file(join(dir, name)));
+    },
+  });
+  // Never use a browser that's already open, since it could be the user's own.
+  view = new Bun.WebView({
+    backend: { type: "chrome", url: false },
+    width: 1000,
+    height: 800,
+  });
+  await load();
+}, 30_000);
+
+afterAll(async () => {
+  view?.close();
+  await server?.stop(true);
+  await rm(dir, { recursive: true });
+});
+
+async function load(): Promise<void> {
+  await view.navigate(`${server.url.href}omny-summary/`);
+  await waitFor("document.querySelector('h1') !== null");
+}
+
+async function waitFor(condition: string): Promise<void> {
+  const end = Date.now() + 3000;
+  while (!(await view.evaluate<boolean>(condition))) {
+    if (Date.now() > end) {
+      throw new Error(`never true: ${condition}\n${await pageText()}`);
+    }
+    await Bun.sleep(20);
+  }
+}
+
+function pageText(): Promise<string> {
+  return view.evaluate<string>("document.body.innerText");
+}
+
+async function waitForText(text: string): Promise<void> {
+  await waitFor(`document.body.innerText.includes(${JSON.stringify(text)})`);
+}
+
+function clickButton(name: string): Promise<unknown> {
+  return view.evaluate(
+    `[...document.querySelectorAll("button")]
+      .find((button) => button.textContent === ${JSON.stringify(name)}).click()`,
+  );
+}
+
+async function drop(files: Record<string, string | Uint8Array>): Promise<void> {
+  const encoded = Object.entries(files).map(([name, contents]) => [
+    name,
+    Buffer.from(contents).toBase64(),
+  ]);
+  await view.evaluate(`(() => {
+    const dataTransfer = new DataTransfer();
+    for (const [name, contents] of ${JSON.stringify(encoded)}) {
+      dataTransfer.items.add(new File([Uint8Array.fromBase64(contents)], name));
+    }
+    const init = { dataTransfer, bubbles: true, cancelable: true };
+    document.body.dispatchEvent(new DragEvent("drop", init));
+  })()`);
+}
+
+function activeLabel(): Promise<string | null> {
+  return view.evaluate<string | null>(
+    "document.activeElement.getAttribute('aria-label')",
+  );
+}
+
+test("dropping in files shows the summary, and lists the bad ones", async () => {
+  await drop({ "a.zip": ZIP, "page.csv": "<html></html>", "copy.zip": ZIP });
+  await waitForText("Added 2 files. Skipped 1 file that you already added.");
+  const text = await pageText();
+  expect(text).toContain("is a web page, not an export");
+  expect(text).toContain("Mar 01, 2025 to May 10, 2025");
+  expect(text).toContain("$8.70");
+  expect(text).toContain("Weekly cap");
+});
+
+test("the arrow keys move between a graph's columns", async () => {
+  await view.evaluate(
+    "document.querySelector('.column[tabindex=\"0\"]').focus()",
+  );
+  expect(await activeLabel()).toBe("May 2025, 1, Only 4 days of the month");
+  await view.press("ArrowLeft");
+  expect(await activeLabel()).toBe("Apr 2025, 0");
+  await view.press("Home");
+  expect(await activeLabel()).toBe("Mar 2025, 2, Only 29 days of the month");
+  expect(
+    await view.evaluate<string>("document.querySelector('.tooltip').innerText"),
+  ).toContain("Mar 2025");
+  await view.press("Escape");
+  await waitFor("document.querySelector('.tooltip') === null");
+});
+
+test("files are only remembered if that's turned on", async () => {
+  await load();
+  await Bun.sleep(100);
+  expect(await pageText()).not.toContain("a.zip");
+
+  await drop({ "a.zip": ZIP });
+  await waitForText("Added 1 file.");
+  await view.evaluate("document.querySelector('[type=checkbox]').click()");
+  await waitForText("Delete the remembered files");
+  // It's changed along with the files shown.
+  await drop({ "b.csv": csv([{ time: "2025-06-01 08:00:00", fare: 290 }]) });
+  await waitForText("b.csv");
+  await Bun.sleep(100);
+  await load();
+  await waitForText("a.zip");
+  await waitForText("b.csv");
+
+  await clickButton("Delete the remembered files");
+  await Bun.sleep(100);
+  await load();
+  await Bun.sleep(100);
+  expect(await pageText()).not.toContain("a.zip");
+});
+
+test("the made-up data is replaced by the user's files", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("This is made-up data.");
+  expect(await pageText()).toContain("example 1.csv");
+  await drop({ "a.zip": ZIP });
+  await waitForText("a.zip");
+  expect(await pageText()).not.toContain("example 1.csv");
+});
+
+test.each([320, 390, 1000])(
+  "nothing is wider than %d pixels",
+  async (width) => {
+    await load();
+    await view.resize(width, 800);
+    await clickButton("Try it with made-up data");
+    await waitForText("This is made-up data.");
+    await view.evaluate(
+      "document.querySelectorAll('details').forEach((details) => { details.open = true; })",
+    );
+    await waitFor("document.querySelectorAll('.chart svg').length === 9");
+    expect(
+      await view.evaluate<number>("document.documentElement.scrollWidth"),
+    ).toBeLessThanOrEqual(width);
+  },
+);
+
+test("the page can't send anything, and only asked for its own files", async () => {
+  const blocked = await view.evaluate<boolean>(
+    "fetch(location.href).then(() => false, () => true)",
+  );
+  expect(blocked).toBe(true);
+  for (const path of requests) {
+    expect(path).toMatch(/^\/omny-summary\/((index|icon)-\w+\.(js|css|svg))?$/);
+  }
+});

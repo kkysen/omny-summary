@@ -1,0 +1,451 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f9f9f9, #0b0b0b);
+  --surface: light-dark(#ffffff, #191919);
+  --text: light-dark(#191919, #efefef);
+  --text-dim: light-dark(#666666, #9c9c9c);
+  --grid: light-dark(#e7e7e7, #303030);
+  --baseline: light-dark(#8c8c8c, #707070);
+  --border: light-dark(rgb(11 11 11 / 10%), rgb(255 255 255 / 10%));
+  --control: light-dark(#767676, #8a8a8a);
+  --data: light-dark(#257de0, #338ced);
+  --data-partial: light-dark(#84b9f3, #1757ac);
+  --link: light-dark(#1b64be, #6aabf1);
+  --good: light-dark(#006c10, #53c556);
+  --bad: light-dark(#b3261e, #ff8a80);
+  --hover: light-dark(rgb(11 11 11 / 6%), rgb(255 255 255 / 9%));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+h1,
+h2,
+p {
+  margin: 0 0 12px;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1.2rem;
+}
+
+a {
+  color: var(--link);
+}
+
+section {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+section > :last-child {
+  margin-bottom: 0;
+}
+
+footer,
+.note {
+  color: var(--text-dim);
+  font-size: 0.875rem;
+}
+
+.note:empty {
+  display: none;
+}
+
+/* Still there for screen readers and keyboards. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:focus-visible,
+label:has(:focus-visible) {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* Files */
+
+.drop.over {
+  outline: 3px dashed var(--data);
+  outline-offset: -3px;
+}
+
+.buttons,
+.remember {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+button,
+.button {
+  position: relative;
+  min-height: 40px;
+  padding: 7px 14px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  background: var(--hover);
+}
+
+button.remove {
+  min-height: 28px;
+  padding: 1px 10px;
+  font-size: 0.875rem;
+}
+
+.remember label {
+  padding: 8px 0;
+}
+
+.example {
+  font-weight: 600;
+}
+
+.file {
+  display: block;
+  min-width: 9em;
+  max-width: 28em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.problem,
+.bad {
+  color: var(--bad);
+}
+
+.good {
+  color: var(--good);
+}
+
+.file .problem {
+  display: block;
+}
+
+/* Numbers */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+  margin: 0 0 20px;
+}
+
+.tile dt,
+.tile span {
+  color: var(--text-dim);
+  font-size: 0.875rem;
+}
+
+.tile dd {
+  margin: 0;
+}
+
+.tile strong {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 0 32px;
+}
+
+.table {
+  /* The cells' borders and focus outlines need this to line up. */
+  max-width: 100%;
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 5px 20px 5px 0;
+  text-align: left;
+}
+
+thead th,
+.right {
+  white-space: nowrap;
+}
+
+/* Text wraps before the table has to scroll, but not to one word on each line. */
+tbody th:not(.right) {
+  min-width: 5.5em;
+}
+
+tbody td:not(.right, .bar, :empty) {
+  min-width: 8em;
+}
+
+th {
+  font-weight: 400;
+}
+
+thead th {
+  color: var(--text-dim);
+  font-size: 0.875rem;
+}
+
+tbody tr {
+  border-top: 1px solid var(--grid);
+}
+
+table > tbody:first-child > tr:first-child {
+  border-top: 0;
+}
+
+.right {
+  text-align: right;
+}
+
+td.bar {
+  width: 160px;
+  min-width: 80px;
+  padding-right: 0;
+}
+
+.bar div {
+  min-width: 2px;
+  height: 12px;
+  border-radius: 0 4px 4px 0;
+  background: var(--data);
+}
+
+/* Graphs */
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.heading h2 {
+  margin: 0;
+}
+
+.choice {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+}
+
+.choice label {
+  position: relative;
+  padding: 6px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  opacity: 0;
+}
+
+.choice label:has(:checked) {
+  background: var(--text);
+  color: var(--surface);
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px 3px 0 0;
+  background: var(--data-partial);
+  vertical-align: -1px;
+}
+
+.charts {
+  display: grid;
+  gap: 20px;
+}
+
+.chart {
+  /* So it can get narrower along with the page. */
+  min-width: 0;
+  margin: 0;
+}
+
+.chart figcaption {
+  font-weight: 600;
+}
+
+.plot {
+  position: relative;
+}
+
+.chart svg {
+  display: block;
+  /* A finger can move along the columns, and still scroll the page. */
+  touch-action: pan-y;
+}
+
+.chart text {
+  fill: var(--text-dim);
+  font-size: 12px;
+}
+
+.tick {
+  text-anchor: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  text-anchor: middle;
+}
+
+.label.start {
+  text-anchor: start;
+}
+
+.grid,
+.year {
+  stroke: var(--grid);
+}
+
+.baseline {
+  stroke: var(--baseline);
+}
+
+.full {
+  fill: var(--data);
+}
+
+.partial {
+  fill: var(--data-partial);
+}
+
+.target {
+  fill: transparent;
+}
+
+/* The highlight and the tooltip show which one has focus. */
+.column {
+  outline: none;
+}
+
+.column.active .target {
+  fill: var(--hover);
+}
+
+.column:focus-visible .target {
+  stroke: var(--link);
+  stroke-width: 2px;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.tooltip strong {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+details {
+  margin-top: 16px;
+}
+
+details > summary {
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--link);
+  cursor: pointer;
+}
+
+@media (max-width: 500px) {
+  section {
+    padding: 16px 12px;
+  }
+
+  th,
+  td {
+    padding-right: 12px;
+  }
+
+  /* The numbers need the room more. */
+  td.bar {
+    display: none;
+  }
+}
+
+/* High contrast replaces backgrounds, which these are made of. */
+@media (forced-colors: active) {
+  .bar div,
+  .swatch {
+    forced-color-adjust: none;
+  }
+
+  .choice label:has(:checked) {
+    outline: 2px solid Highlight;
+  }
+}

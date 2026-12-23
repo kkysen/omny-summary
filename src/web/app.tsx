@@ -1,0 +1,400 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+import { summarize } from "../core/summary.ts";
+import { dateOf } from "../core/time.ts";
+import { formatCount, formatDate } from "../display/format.ts";
+import {
+  type DroppedFile,
+  droppedFiles,
+  filesInPickedFolder,
+  pickedFiles,
+} from "./dropped.ts";
+import { exampleFiles } from "./example.ts";
+import {
+  addFiles,
+  checkFiles,
+  filePeriod,
+  type LoadedFile,
+  loadFile,
+} from "./files.ts";
+import { forgetFiles, rememberedFiles, rememberFiles } from "./storage.ts";
+import { SummaryView } from "./summary-view.tsx";
+import { Table } from "./table.tsx";
+
+interface Files {
+  readonly files: readonly LoadedFile[];
+  /** Made-up files are never mixed with the user's, or remembered. */
+  readonly isExample: boolean;
+}
+
+const NO_FILES: Files = { files: [], isExample: false };
+
+function filesText(count: number): string {
+  return `${formatCount(count)} ${count === 1 ? "file" : "files"}`;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function useFiles() {
+  const [shown, setShown] = useState(NO_FILES);
+  const [isRemembering, setRemembering] = useState(false);
+  const [status, setStatus] = useState("");
+  const [storageProblem, setStorageProblem] = useState("");
+  // Files are read in the background, so state from when that started can be out of date.
+  const current = useRef({ shown, isRemembering });
+  const saves = useRef(Promise.resolve());
+
+  /** Run after any earlier one, so the last change always wins. */
+  function store(what: string, action: () => Promise<void>): Promise<void> {
+    saves.current = saves.current.then(async () => {
+      try {
+        await action();
+        setStorageProblem("");
+      } catch (error) {
+        setStorageProblem(`Couldn't ${what}: ${messageOf(error)}`);
+      }
+    });
+    return saves.current;
+  }
+
+  function show(next: Files): void {
+    current.current.shown = next;
+    setShown(next);
+    if (current.current.isRemembering && !next.isExample) {
+      void store("remember your files", () => rememberFiles(next.files));
+    }
+  }
+
+  function remember(value: boolean): void {
+    current.current.isRemembering = value;
+    setRemembering(value);
+    const { files } = current.current.shown;
+    void (value
+      ? store("remember your files", () => rememberFiles(files))
+      : store("delete the remembered files", forgetFiles));
+  }
+
+  async function add(dropped: readonly DroppedFile[]): Promise<void> {
+    if (dropped.length === 0) {
+      setStatus("There are no zips or .csvs in there.");
+      return;
+    }
+    setStatus(`Reading ${filesText(dropped.length)}…`);
+    const loaded = await Promise.all(
+      dropped.map(({ name, read }) => loadFile(name, read)),
+    );
+    const { files, isExample } = current.current.shown;
+    const before = isExample ? [] : files;
+    const after = addFiles(before, loaded);
+    show({ files: after, isExample: false });
+    const added = loaded.filter((file) => after.includes(file)).length;
+    const copies = loaded.length - added;
+    setStatus(
+      [
+        `Added ${filesText(added)}.`,
+        ...(copies > 0
+          ? [`Skipped ${filesText(copies)} that you already added.`]
+          : []),
+      ].join(" "),
+    );
+  }
+
+  async function showExample(): Promise<void> {
+    const files = await Promise.all(
+      exampleFiles().map(({ name, text }) =>
+        loadFile(name, () => Promise.resolve(new TextEncoder().encode(text))),
+      ),
+    );
+    show({ files, isExample: true });
+    setStatus("Showing made-up data.");
+  }
+
+  function remove(file: LoadedFile): void {
+    const { files, isExample } = current.current.shown;
+    const left = files.filter(({ id }) => id !== file.id);
+    show({ files: left, isExample: isExample && left.length > 0 });
+    setStatus(`Removed ${file.name}.`);
+  }
+
+  function clear(): void {
+    show(NO_FILES);
+    setStatus("Removed every file.");
+  }
+
+  useEffect(() => {
+    void (async () => {
+      let remembered;
+      try {
+        remembered = await rememberedFiles();
+      } catch {
+        // Some browsers don't allow storage in private windows, which only matters if it's used.
+        return;
+      }
+      if (remembered === null) {
+        return;
+      }
+      const loaded = await Promise.all(
+        remembered.map(({ name, bytes }) =>
+          loadFile(name, () => Promise.resolve(bytes)),
+        ),
+      );
+      // Files may have been dropped in already.
+      const { files, isExample } = current.current.shown;
+      current.current.isRemembering = true;
+      setRemembering(true);
+      show({
+        files: addFiles(loaded, isExample ? [] : files),
+        isExample: false,
+      });
+    })();
+  }, []);
+
+  return {
+    ...shown,
+    isRemembering,
+    status,
+    storageProblem,
+    add,
+    remove,
+    clear,
+    remember,
+    showExample,
+  };
+}
+
+/** Let files be dropped anywhere, since missing a small target would open the file instead. */
+function useDrop(onDrop: (files: Promise<DroppedFile[]>) => void): boolean {
+  const [isOver, setOver] = useState(false);
+  const latest = useRef(onDrop);
+  latest.current = onDrop;
+  // Before the page is shown, so a file dropped right away is never opened instead.
+  useLayoutEffect(() => {
+    const hasFiles = (event: DragEvent) =>
+      event.dataTransfer?.types.includes("Files") ?? false;
+    const over = (event: DragEvent) => {
+      if (hasFiles(event)) {
+        event.preventDefault();
+        setOver(true);
+      }
+    };
+    const leave = (event: DragEvent) => {
+      // It's only `null` when leaving the page, not when moving between its elements.
+      if (event.relatedTarget === null) {
+        setOver(false);
+      }
+    };
+    const drop = (event: DragEvent) => {
+      setOver(false);
+      if (event.dataTransfer && hasFiles(event)) {
+        event.preventDefault();
+        latest.current(droppedFiles(event.dataTransfer));
+      }
+    };
+    document.addEventListener("dragover", over);
+    document.addEventListener("dragleave", leave);
+    document.addEventListener("drop", drop);
+    return () => {
+      document.removeEventListener("dragover", over);
+      document.removeEventListener("dragleave", leave);
+      document.removeEventListener("drop", drop);
+    };
+  }, []);
+  return isOver;
+}
+
+function Picker({
+  name,
+  isFolder,
+  onPick,
+}: {
+  readonly name: string;
+  readonly isFolder: boolean;
+  readonly onPick: (files: readonly DroppedFile[]) => void;
+}) {
+  return (
+    <label class="button">
+      <input
+        type="file"
+        class="hidden"
+        multiple
+        {...(isFolder ? { webkitdirectory: true } : { accept: ".zip,.csv" })}
+        onChange={({ currentTarget }) => {
+          const files = currentTarget.files ?? [];
+          onPick(isFolder ? filesInPickedFolder(files) : pickedFiles(files));
+          // Otherwise, picking the same file again wouldn't do anything.
+          currentTarget.value = "";
+        }}
+      />
+      {name}
+    </label>
+  );
+}
+
+function fileDates(file: LoadedFile): string {
+  const period = filePeriod(file);
+  return period
+    ? `${formatDate(dateOf(period.start))} to ${formatDate(dateOf(period.end))}`
+    : "";
+}
+
+function FileList({
+  files,
+  onRemove,
+}: {
+  readonly files: readonly LoadedFile[];
+  readonly onRemove: (file: LoadedFile) => void;
+}) {
+  return (
+    <Table
+      label="Files"
+      columns={[
+        { header: "File" },
+        { header: "Trips", align: "right" },
+        { header: "Dates" },
+        {},
+      ]}
+      rows={files.map((file) => ({
+        cells: [
+          <span class="file">
+            {file.name}
+            {file.problem !== null && (
+              <span class="problem"> {file.problem}</span>
+            )}
+          </span>,
+          file.problem === null
+            ? formatCount(
+                file.exports.reduce((sum, { trips }) => sum + trips.length, 0),
+              )
+            : "",
+          file.problem === null ? fileDates(file) : "",
+          <button
+            type="button"
+            class="remove"
+            aria-label={`Remove ${file.name}`}
+            onClick={() => onRemove(file)}
+          >
+            Remove
+          </button>,
+        ],
+      }))}
+    />
+  );
+}
+
+export function App() {
+  const state = useFiles();
+  const { isExample, isRemembering } = state;
+  const isOver = useDrop((files) => void files.then(state.add));
+  const { files, exports } = useMemo(
+    () => checkFiles(state.files),
+    [state.files],
+  );
+  const summary = useMemo(
+    () =>
+      exports.some(({ trips }) => trips.length > 0) ? summarize(exports) : null,
+    [exports],
+  );
+  const add = (dropped: readonly DroppedFile[]) => void state.add(dropped);
+
+  return (
+    <main>
+      <header>
+        <h1>OMNY Summary</h1>
+        <p>
+          See your rides, what you've paid, and what the weekly cap has saved
+          you, from the trip history that you can download from{" "}
+          <a href="https://omny.info/" target="_blank" rel="noreferrer">
+            omny.info
+          </a>
+          .
+        </p>
+      </header>
+
+      <section class={isOver ? "drop over" : "drop"}>
+        <h2>Your files</h2>
+        <p>
+          Drop in your OMNY zips, <code>.csv</code>s, or folders of them. They
+          can overlap.
+        </p>
+        <div class="buttons">
+          <Picker name="Choose files" isFolder={false} onPick={add} />
+          <Picker name="Choose a folder" isFolder={true} onPick={add} />
+          {files.length === 0 && (
+            <button type="button" onClick={() => void state.showExample()}>
+              Try it with made-up data
+            </button>
+          )}
+          {files.length > 0 && (
+            <button type="button" onClick={state.clear}>
+              {isExample ? "Clear the made-up data" : "Remove all"}
+            </button>
+          )}
+        </div>
+        <p class="private">
+          <strong>Your files never leave your browser.</strong> This page reads
+          them on your device, and doesn't send them anywhere.
+        </p>
+        {isExample && (
+          <p class="example">
+            This is made-up data. Adding your own files replaces it.
+          </p>
+        )}
+        {files.length > 0 && <FileList files={files} onRemove={state.remove} />}
+        <p class="note" role="status">
+          {state.status}
+        </p>
+        {!isExample && (files.length > 0 || isRemembering) && (
+          <div class="remember">
+            <label>
+              <input
+                type="checkbox"
+                checked={isRemembering}
+                onChange={({ currentTarget }) =>
+                  state.remember(currentTarget.checked)
+                }
+              />{" "}
+              Remember these files in this browser
+            </label>
+            {isRemembering && (
+              <button type="button" onClick={() => state.remember(false)}>
+                Delete the remembered files
+              </button>
+            )}
+          </div>
+        )}
+        {state.storageProblem !== "" && (
+          <p class="problem" role="alert">
+            {state.storageProblem}
+          </p>
+        )}
+      </section>
+
+      {summary && <SummaryView summary={summary} />}
+      {!summary && files.some(({ problem }) => problem === null) && (
+        <p>There are no trips in these files.</p>
+      )}
+
+      <footer>
+        <p>
+          This isn't made by OMNY or the MTA.{" "}
+          <a
+            href="https://github.com/kkysen/omny-summary"
+            target="_blank"
+            rel="noreferrer"
+          >
+            See the code on GitHub
+          </a>
+          .
+        </p>
+      </footer>
+    </main>
+  );
+}

@@ -4,33 +4,9 @@ import { crc32, deflateRawSync } from "node:zlib";
 import { type Export, readExports, type Trip } from "../src/core/export.ts";
 import type { Cents } from "../src/core/money.ts";
 import { parseTripTime } from "../src/core/time.ts";
+import { csv, defaultProductType, type TripRow } from "../src/web/example.ts";
 
-const HEADER =
-  "Reference,Transit Account #,Trip Time,Mode,Product Type,Fare Amount ($)";
-
-const FREE_TRIP = "Free Trip – Weekly Fare Cap";
-
-/** `time` is written as is, so it can be in either format. */
-export interface TripRow {
-  time: string;
-  fare: Cents;
-  card?: string;
-  mode?: string;
-  productType?: string;
-  reference?: string;
-}
-
-export function csv(rows: readonly TripRow[]): string {
-  const lines = rows.map((row) => {
-    const { time, fare, card = "CARD-A", mode = "Subway" } = row;
-    const reference = row.reference ?? `REF ${card} ${time}`;
-    const productType = row.productType ?? (fare === 0 ? FREE_TRIP : "PAYGO");
-    const dollars = `$${(fare / 100).toFixed(2)}`;
-    return [reference, card, time, mode, productType, dollars].join(",");
-  });
-  // An export without trips has a blank line instead.
-  return `${[HEADER, ...(lines.length > 0 ? lines : [""])].join("\n")}\n`;
-}
+export { csv, type TripRow };
 
 export function trip(row: TripRow): Trip {
   const time = parseTripTime(row.time);
@@ -43,7 +19,7 @@ export function trip(row: TripRow): Trip {
     card,
     time,
     mode,
-    productType: row.productType ?? (fare === 0 ? FREE_TRIP : "PAYGO"),
+    productType: row.productType ?? defaultProductType(fare),
     fare,
   };
 }

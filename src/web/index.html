@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The browser itself blocks requests to anywhere else, as well as this page not making any. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="See your OMNY rides, spending, and weekly cap savings. Your files never leave your browser."
+    />
+    <title>OMNY Summary</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>
+      This page needs JavaScript, since it reads your files in your browser.
+    </noscript>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
