@@ -90,6 +90,7 @@ Fare caps
   What you paid                   0     $2.93  $8.80
   $2.90 fare, $34/7 days          0     $2.90  $8.70    -$0.10
   $2.90 fare, $132/30 days        0     $2.90  $8.70    -$0.10
+  Real fares, $132/month          0     $2.93  $8.80     $0.00
   $3 fare, $35/7 days             0     $3.00  $9.00    +$0.20
   Real fares, $5/30 days          1     $2.63  $7.90    -$0.90
 
@@ -98,6 +99,7 @@ Fare caps
   Fare and cap              Worth it from
   $2.90 fare, $34/7 days    12 rides in 7 days
   $2.90 fare, $132/30 days  46 rides in 30 days
+  Real fares, $132/month    45 rides in a calendar month
   $3 fare, $35/7 days       12 rides in 7 days
   Real fares, $5/30 days    2 rides in 30 days
 
@@ -248,6 +250,22 @@ exports[`--json 1`] = `
       "saved": 0,
       "timesReached": 0,
       "uncappedFare": 870,
+    },
+    {
+      "breakEvenRides": 45,
+      "cap": 13200,
+      "cappedFare": 880,
+      "days": "month",
+      "fares": [
+        290,
+        300,
+      ],
+      "fromMonday": false,
+      "isPass": false,
+      "rides": 3,
+      "saved": 0,
+      "timesReached": 0,
+      "uncappedFare": 880,
     },
     {
       "breakEvenRides": 12,
@@ -601,6 +619,7 @@ exports[`--fare-cap presets and --ride-change 1`] = `
   Real fares and caps                       0     $2.95   $11.80
   $2.90 fare, $34/7 days                    0     $2.90   $11.60         -$0.20
   $2.90 fare, $132/30 days                  0     $2.90   $11.60         -$0.20
+  Real fares, $132/month                    0     $2.95   $11.80          $0.00
   $3 fare, $35/7 days                       0     $3.00   $12.00         +$0.20
   $2.75 fare, $33/7 days from Monday        0     $2.75   $11.00         -$0.80
   Real fares, no cap                              $2.95   $11.80          $0.00
@@ -619,6 +638,7 @@ exports[`--fare-cap presets and --ride-change 1`] = `
   Fare and cap                        Worth it from
   $2.90 fare, $34/7 days              12 rides in 7 days
   $2.90 fare, $132/30 days            46 rides in 30 days
+  Real fares, $132/month              45 rides in a calendar month
   $3 fare, $35/7 days                 12 rides in 7 days
   $2.75 fare, $33/7 days from Monday  13 rides in 7 days
   $1.50 fare, $17.50/7 days           12 rides in 7 days

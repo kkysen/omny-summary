@@ -35,6 +35,8 @@ export interface FareCap {
 export const COMPARED_CAPS: readonly FareCap[] = [
   { days: 7, cap: 3400, fare: 290 },
   { days: 30, cap: 13200, fare: 290 },
+  // The old monthly pass's price, but for each calendar month, with the fare on each ride's date.
+  { days: "month", cap: 13200, fare: null },
   { days: 7, cap: 3500, fare: 300 },
 ];
 

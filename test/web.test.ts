@@ -224,7 +224,7 @@ test("fares and caps can be changed, and are in the address", async () => {
   await waitForText("Real fares, no cap");
   await waitFor("location.hash.includes('no+cap')");
   expect(decodeURIComponent(await address()).replaceAll("+", " ")).toBe(
-    "#cap=$20.50/7 days at $2.90&cap=$132/30 days at $2.90&cap=$35/7 days at $3.00&cap=no cap",
+    "#cap=$20.50/7 days at $2.90&cap=$132/30 days at $2.90&cap=$132/month&cap=$35/7 days at $3.00&cap=no cap",
   );
 
   // The same link shows the same choices, but none of the files.
@@ -254,7 +254,7 @@ test("fares and caps can be changed, and are in the address", async () => {
   await view.evaluate(
     "[...document.querySelectorAll('.option button')].at(-1).click()",
   );
-  await waitFor("!location.hash.includes('month')");
+  await waitFor("!location.hash.includes('99')");
 
   await view.evaluate(`(() => {
     const slider = document.querySelector("[type=range]");
