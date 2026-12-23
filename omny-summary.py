@@ -103,24 +103,26 @@ class FareCap:
     def calculate_savings(self, rides: DataFrame, days: int) -> FareCapResult:
         """
         `rides` are the paid or capped rides (no transfers), oldest first.
+        OMNY caps each card separately, so each card is simulated separately.
         """
         total_capped_fare = Decimal(0)
         caps_hit = 0
-        first: date | None = None
-        trips = 0
 
-        for time in rides["Trip Time"]:
-            day = time.date()
-            if first is None or (day - first).days >= self.days:
-                first = day
-                trips = 1
-            else:
-                trips += 1
-            if trips < self.trips:
-                total_capped_fare += self.fare
-            elif trips == self.trips:
-                total_capped_fare += self.last_fare
-                caps_hit += 1
+        for _, card_rides in rides.groupby("Transit Account #"):
+            first: date | None = None
+            trips = 0
+            for time in card_rides["Trip Time"]:
+                day = time.date()
+                if first is None or (day - first).days >= self.days:
+                    first = day
+                    trips = 1
+                else:
+                    trips += 1
+                if trips < self.trips:
+                    total_capped_fare += self.fare
+                elif trips == self.trips:
+                    total_capped_fare += self.last_fare
+                    caps_hit += 1
 
         return FareCapResult(
             cap=self,
