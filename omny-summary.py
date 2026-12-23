@@ -241,26 +241,36 @@ class DifferentFare:
 class WeeklyCapCheck:
     charged: Decimal
     expected: Decimal
+    """For the same rides."""
+    expected_without_free_rides: Decimal
+    """Without the free rides that wouldn't have been free."""
     differences: list[UncountedRides | DifferentFare]
     rides: int
     unchecked_rides: int
 
 
-def weekly_cap_fares(rides: list[Ride]) -> list[Decimal]:
+def weekly_cap_fares(
+    rides: list[Ride], skip_if_no_longer_free: bool = False
+) -> list[Decimal]:
     """
     The fares that OMNY's weekly cap should give one card's `rides`.
     A week is 7 days, starting on the first ride after the last week.
+    With `skip_if_no_longer_free`, rides that were free but wouldn't have been are left out,
+    since they may have been taken only because they were free.
     """
     fares: list[Decimal] = []
     first: date | None = None
     spent = Decimal(0)
     for ride in rides:
         day = ride.time.date()
-        if first is None or (day - first).days >= 7:
+        is_new_week = first is None or (day - first).days >= 7
+        full_fare, cap = fare_and_weekly_cap_on(day)
+        fare = min(full_fare, cap if is_new_week else cap - spent)
+        if skip_if_no_longer_free and ride.fare == 0 and fare > 0:
+            continue
+        if is_new_week:
             first = day
             spent = Decimal(0)
-        full_fare, cap = fare_and_weekly_cap_on(day)
-        fare = min(full_fare, cap - spent)
         spent += fare
         fares.append(fare)
     return fares
@@ -280,7 +290,7 @@ def check_weekly_caps(
     rides: DataFrame, periods: list[tuple[Timestamp, Timestamp]]
 ) -> WeeklyCapCheck:
     """Compare the fares charged to what the weekly cap should have given, per card."""
-    check = WeeklyCapCheck(Decimal(0), Decimal(0), [], 0, 0)
+    check = WeeklyCapCheck(Decimal(0), Decimal(0), Decimal(0), [], 0, 0)
     for _, card_rides in rides.groupby("Transit Account #"):
         for period_start, period_end in periods:
             in_period = card_rides["Trip Time"].between(period_start, period_end)
@@ -305,6 +315,9 @@ def check_weekly_caps(
             check.rides += len(card)
             check.charged += sum((ride.fare for ride in card), Decimal(0))
             check.expected += sum(weekly_cap_fares(card), Decimal(0))
+            check.expected_without_free_rides += sum(
+                weekly_cap_fares(card, skip_if_no_longer_free=True), Decimal(0)
+            )
 
             start = 0
             while start < len(card):
@@ -338,10 +351,16 @@ def check_weekly_caps(
 def print_weekly_cap_check(check: WeeklyCapCheck):
     time_format = "%m/%d/%Y %I:%M %p"
     date_format = "%m/%d/%Y"
-    difference = check.charged - check.expected
-    direction = "more" if difference >= 0 else "less"
+
+    def compare(expected: Decimal) -> str:
+        difference = check.charged - expected
+        direction = "more" if difference >= 0 else "less"
+        return f"expected ${expected} (charged ${abs(difference)} {direction})"
+
+    print(f"Weekly Cap Check: charged ${check.charged} for {check.rides} rides")
+    print(f"  for the same rides: {compare(check.expected)}")
     print(
-        f"Weekly Cap Check: charged ${check.charged}, expected ${check.expected} (${abs(difference)} {direction} than expected) for {check.rides} rides"
+        f"  without free rides that wouldn't have been free: {compare(check.expected_without_free_rides)}"
     )
     if check.unchecked_rides:
         print(
