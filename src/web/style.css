@@ -390,7 +390,8 @@ td.bar {
   min-width: 40px;
 }
 
-.chart text {
+.chart text,
+.image text {
   fill: var(--text-dim);
   font-size: 12px;
 }
@@ -850,6 +851,59 @@ nav a[aria-current] {
   border-radius: 8px;
 }
 
+.share .image {
+  flex: 2 1 340px;
+  min-width: 0;
+  max-width: 640px;
+  height: auto;
+  /* Not as tall as the choices beside it. */
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.image .background {
+  fill: var(--surface);
+}
+
+.image .link {
+  fill: var(--link);
+}
+
+.image .empty {
+  fill: var(--grid);
+}
+
+.image .end {
+  text-anchor: end;
+}
+
+.image .strong,
+.image .title,
+.image .value,
+.image .heading-text {
+  fill: var(--text);
+}
+
+.image .strong {
+  font-size: 14px;
+}
+
+.image .title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.image .value {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.image .heading-text {
+  font-size: 24px;
+  font-weight: 700;
+}
+
 .share > div {
   flex: 1 1 260px;
 }
@@ -857,7 +911,18 @@ nav a[aria-current] {
 .checks {
   display: grid;
   gap: 8px;
-  margin-bottom: 16px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.checks legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+
+.checks label:has(:disabled) {
+  color: var(--text-dim);
 }
 
 /* The version, and a new one */

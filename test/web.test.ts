@@ -462,6 +462,77 @@ test("a graph can be saved as it is", async () => {
   expect(png.size?.[0]).toBeGreaterThanOrEqual(1280);
 });
 
+const IMAGE = "document.querySelector('.share .image')";
+
+function checkImage(name: string): Promise<unknown> {
+  return view.evaluate(
+    `[...document.querySelectorAll(".share .checks label")]
+      .find((label) => label.textContent.trim() === ${JSON.stringify(name)}).click()`,
+  );
+}
+
+test("the summary can be saved as an image, without what's personal", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Share your summary");
+  const save = (type: string) =>
+    savedBy(
+      `[...document.querySelectorAll(".share button")].find((button) => button.textContent === "Save as ${type}").click()`,
+    );
+  const all = await save("SVG");
+  expect(all.name).toBe("omny-summary.svg");
+  for (const text of [
+    "Feb 12, 2024 to Dec 05, 2026",
+    "Paid by week",
+    "When I ride",
+    "Subway and bus rides with other fares and caps",
+    "What I paid for these rides",
+  ]) {
+    expect(all.text).toContain(`>${text}</text>`);
+  }
+  expect(all.text).toMatch(/>\$[\d,]+\.\d\d</);
+  expect(all.text).toContain('id="cardShape"');
+  expect(all.text.match(/href="[^#][^"]*"/g)).toEqual([
+    'href="https://kkysen.github.io/omny-summary/"',
+  ]);
+  expect(all.text).not.toMatch(/aria-|class=|var\(|light-dark|EXAMPLE/);
+  // The end of the card's number, but not in a coordinate.
+  expect(all.text).not.toMatch(/>[^<]*1234/);
+  const png = await save("PNG");
+  expect(png.size?.[0]).toBe(1280);
+
+  await checkImage("Dollar amounts");
+  await checkImage("Exact dates");
+  await checkImage("When you ride");
+  await waitFor(`!${IMAGE}.textContent.includes("When I ride")`);
+  const { text } = await save("SVG");
+  expect(text).toContain(">Feb 2024 to Dec 2026</text>");
+  expect(text).toContain(">Rides by month</text>");
+  // Only the names of the other fares and caps have money.
+  expect(text).not.toMatch(/>\$[\d,]+(\.\d\d)?</);
+  expect(text).not.toMatch(/Paid|by week|[A-Z][a-z]{2} \d\d, \d{4}/);
+  expect(text).toMatch(/>\d+\.\d% (more|less)</);
+});
+
+test("half fares can be left off the image, with what would show them", async () => {
+  await load();
+  await drop({
+    "half.csv": csv([
+      { time: "2026-03-04 08:00:00", fare: 150 },
+      { time: "2026-03-03 08:00:00", fare: 150 },
+    ]),
+  });
+  await waitForText("Share your summary");
+  const text = () => view.evaluate<string>(`${IMAGE}.textContent`);
+  expect(await text()).toContain("saved by half fares");
+  await checkImage("Fair Fares or Reduced Fare");
+  await waitFor(`!${IMAGE}.textContent.includes("half fares")`);
+  expect(await text()).not.toMatch(/\$|less|the same/);
+  expect(
+    await view.evaluate<string>(`${IMAGE}.getAttribute("aria-label")`),
+  ).not.toMatch(/\$|half/);
+});
+
 test("cards can be left out, which is remembered with the files", async () => {
   const rows = [
     { time: "2025-03-04 08:00:00", fare: 290, card: "MINE-1111" },

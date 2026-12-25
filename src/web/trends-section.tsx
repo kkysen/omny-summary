@@ -142,21 +142,41 @@ function ZoomControls({
   );
 }
 
-interface TrendsSectionProps {
-  readonly summary: Summary;
-  readonly address: Address;
-  readonly onChange: ChangeAddress;
+/** What the graphs show now. */
+export interface Graphs {
+  readonly unit: TrendUnit;
+  readonly points: readonly TrendPoint[];
+  readonly view: View;
 }
 
-export function TrendsSection(props: TrendsSectionProps) {
-  const { summary, address, onChange } = props;
-  const { weekStart } = address;
+interface GraphState extends Graphs {
+  readonly setUnit: (unit: TrendUnit) => void;
+  readonly changeView: (change: (view: View) => View) => void;
+}
+
+export function useGraphs(
+  summary: Summary,
+  { weekStart }: Address,
+): GraphState {
   const [unit, setUnit] = useState<TrendUnit>("week");
   const points = useMemo(
     () => trends(summary, unit, weekStart),
     [summary, unit, weekStart],
   );
   const [view, changeView] = useView(points);
+  return { unit, setUnit, points, view, changeView };
+}
+
+interface TrendsSectionProps {
+  readonly graphs: GraphState;
+  readonly address: Address;
+  readonly onChange: ChangeAddress;
+}
+
+export function TrendsSection(props: TrendsSectionProps) {
+  const { graphs, address, onChange } = props;
+  const { unit, setUnit, points, view, changeView } = graphs;
+  const { weekStart } = address;
   const hasPartial = points.some(
     ({ days, isPartial }) => isPartial && days > 0,
   );

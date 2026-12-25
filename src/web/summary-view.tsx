@@ -29,7 +29,8 @@ import { CopyMessage } from "./copy-message.tsx";
 import { HourHeatmap } from "./heatmap.tsx";
 import { FareCaps } from "./fare-caps.tsx";
 import { type Column, type Row, Table } from "./table.tsx";
-import { TrendsSection } from "./trends-section.tsx";
+import { SummaryImage } from "./summary-image.tsx";
+import { TrendsSection, useGraphs } from "./trends-section.tsx";
 
 const LABEL: Column = {};
 const NUMBER: Column = { align: "right" };
@@ -463,17 +464,19 @@ interface SummaryViewProps extends SectionProps {
 }
 
 export function SummaryView({ summary, address, onChange }: SummaryViewProps) {
+  const graphs = useGraphs(summary, address);
   return (
     <>
       <Overview summary={summary} />
       <CurrentWeeks summary={summary} />
-      <TrendsSection summary={summary} address={address} onChange={onChange} />
+      <TrendsSection graphs={graphs} address={address} onChange={onChange} />
       <Money summary={summary} />
       <WeeklyCap summary={summary} />
       <FareCaps summary={summary} address={address} onChange={onChange} />
       <RideTimes summary={summary} />
       <ByCard summary={summary} />
       <Rides summary={summary} />
+      <SummaryImage summary={summary} address={address} graphs={graphs} />
     </>
   );
 }
