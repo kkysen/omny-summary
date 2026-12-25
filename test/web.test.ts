@@ -58,7 +58,18 @@ afterAll(async () => {
   await rm(dir, { recursive: true });
 });
 
+/** Without anything remembered from before. */
 async function load(): Promise<void> {
+  // Leaving the page stops anything that it's still saving.
+  await view.navigate("about:blank");
+  await view.cdp("Storage.clearDataForOrigin", {
+    origin: server.url.origin,
+    storageTypes: "indexeddb",
+  });
+  await reload();
+}
+
+async function reload(): Promise<void> {
   await view.navigate(`${server.url.href}omny-summary/`);
   await waitFor("document.querySelector('h1') !== null");
 }
@@ -143,28 +154,53 @@ test("the arrow keys move between a graph's columns", async () => {
   await waitFor("document.querySelector('.tooltip') === null");
 });
 
-test("files are only remembered if that's turned on", async () => {
+test("files are remembered unless that's turned off", async () => {
+  const toggle = () =>
+    view.evaluate("document.querySelector('.remember input').click()");
   await load();
-  await Bun.sleep(100);
-  expect(await pageText()).not.toContain("a.zip");
-
   await drop({ "a.zip": ZIP });
   await waitForText("Added 1 file.");
-  await view.evaluate("document.querySelector('[type=checkbox]').click()");
-  await waitForText("Delete the remembered files");
-  // It's changed along with the files shown.
   await drop({ "b.csv": csv([{ time: "2025-06-01 08:00:00", fare: 290 }]) });
   await waitForText("b.csv");
   await Bun.sleep(100);
-  await load();
+  await reload();
   await waitForText("a.zip");
   await waitForText("b.csv");
 
-  await clickButton("Delete the remembered files");
+  // It stays off, even for new files.
+  await toggle();
+  await waitForText("You'd have to add them again each time.");
   await Bun.sleep(100);
+  for (let i = 0; i < 2; i++) {
+    await reload();
+    await waitForText("You'd have to add them again each time.");
+    expect(await pageText()).not.toContain("a.zip");
+    await drop({ "a.zip": ZIP });
+    await waitForText("Added 1 file.");
+    await Bun.sleep(100);
+  }
+
+  // Turning it on again saves what's there.
+  await toggle();
+  await waitForText("It deletes the saved copy.");
+  await Bun.sleep(100);
+  await reload();
+  await waitForText("a.zip");
+});
+
+test("files that are added right away don't replace the remembered ones", async () => {
   await load();
+  await drop({ "a.zip": ZIP });
+  await waitForText("Added 1 file.");
   await Bun.sleep(100);
-  expect(await pageText()).not.toContain("a.zip");
+  await reload();
+  await drop({ "b.csv": csv([{ time: "2025-06-01 08:00:00", fare: 290 }]) });
+  await waitForText("a.zip");
+  await waitForText("b.csv");
+  await Bun.sleep(100);
+  await reload();
+  await waitForText("a.zip");
+  await waitForText("b.csv");
 });
 
 test("downloads are listed until their files are added", async () => {
@@ -592,21 +628,15 @@ test("cards can be left out, which is remembered with the files", async () => {
   expect(await paid()).toBe("3");
   await click(".cards label:nth-child(2) input");
   await waitFor("document.querySelector('.tile strong').innerText === '2'");
-  await click(".remember input");
   await Bun.sleep(100);
   // Nothing from the files is in the address.
   expect(await view.evaluate<string>("location.hash")).toBe("");
 
-  await load();
+  await reload();
   await waitForText("Cards to count");
   await waitFor("document.querySelector('.tile strong').innerText === '2'");
   await click(".cards label:nth-child(1) input");
   await waitForText("Every card is unchecked");
-  await clickButton("Delete the remembered files");
-  await Bun.sleep(100);
-  await load();
-  await Bun.sleep(100);
-  expect(await pageText()).not.toContain("a.csv");
 });
 
 test("the week, the hours, and the message to OMNY", async () => {
@@ -757,11 +787,13 @@ test("a page left open finds a new version, and reloads to it", async () => {
   await drop({ "a.zip": ZIP });
   await waitForText("Added 1 file.");
   await view.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
-  await waitForText("New version available. You'd have to add your files");
+  await waitForText("New version available.");
+  expect(await pageText()).not.toContain("You'd have to add your files");
   expect(await view.evaluate<string>("document.title")).toBe("OMNY Summary");
   await clickButton("Reload");
   await waitFor("document.title === 'New'");
   await waitFor("document.querySelector('h1') !== null");
+  await waitForText("a.zip");
   expect(await pageText()).not.toContain("New version available.");
   expect(await cacheNames()).toEqual(["omny-summary-new"]);
 });

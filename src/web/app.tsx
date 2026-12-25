@@ -58,7 +58,8 @@ function useFiles() {
   const [excludedCards, setExcludedCards] = useState<ReadonlySet<string>>(
     new Set(),
   );
-  const [isRemembering, setRemembering] = useState(false);
+  /** `null` until it's known, so that new files never replace the remembered ones before they're read. */
+  const [isRemembering, setRemembering] = useState<boolean | null>(null);
   const [status, setStatus] = useState("");
   const [storageProblem, setStorageProblem] = useState("");
   // Files are read in the background, so state from when that started can be out of date.
@@ -161,10 +162,12 @@ function useFiles() {
       try {
         saved = await remembered();
       } catch {
-        // Some browsers don't allow storage in private windows, which only matters if it's used.
-        return;
+        // Some browsers don't allow storage in private windows.
+        saved = "off" as const;
       }
-      if (saved === null) {
+      if (saved === "off") {
+        current.current.isRemembering = false;
+        setRemembering(false);
         return;
       }
       const loaded = await Promise.all(
@@ -180,10 +183,12 @@ function useFiles() {
       );
       current.current.isRemembering = true;
       setRemembering(true);
-      show({
-        files: addFiles(loaded, isExample ? [] : files),
-        isExample: false,
-      });
+      if (!isExample || loaded.length > 0) {
+        show({
+          files: addFiles(loaded, isExample ? [] : files),
+          isExample: false,
+        });
+      }
     })();
   }, []);
 
@@ -467,7 +472,8 @@ export function App() {
         </div>
         <p class="private">
           <strong>Your files never leave your browser.</strong> This page reads
-          them on your device, and doesn't send them anywhere.
+          them on your device, and doesn't send them anywhere. It only saves
+          them in this browser, so you don't have to add them again.
         </p>
         {isExample && (
           <p class="example">
@@ -483,23 +489,24 @@ export function App() {
           excluded={excludedCards}
           onChange={state.excludeCards}
         />
-        {!isExample && (files.length > 0 || isRemembering) && (
+        {!isExample && (
           <div class="remember">
             <label>
               <input
                 type="checkbox"
-                checked={isRemembering}
+                checked={isRemembering ?? true}
+                disabled={isRemembering === null}
                 onChange={({ currentTarget }) =>
                   state.remember(currentTarget.checked)
                 }
               />{" "}
-              Remember these files in this browser
+              Remember your files in this browser
             </label>
-            {isRemembering && (
-              <button type="button" onClick={() => state.remember(false)}>
-                Delete the remembered files
-              </button>
-            )}
+            <span class="note">
+              {isRemembering === false
+                ? "You'd have to add them again each time."
+                : "Uncheck this on a shared computer. It deletes the saved copy."}
+            </span>
           </div>
         )}
         {state.storageProblem !== "" && (
@@ -569,7 +576,13 @@ export function App() {
           .
         </p>
       </footer>
-      <Update losesFiles={!isExample && !isRemembering && files.length > 0} />
+      <Update
+        losesFiles={
+          !isExample &&
+          files.length > 0 &&
+          (!isRemembering || state.storageProblem !== "")
+        }
+      />
     </main>
   );
 }

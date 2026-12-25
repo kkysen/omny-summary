@@ -112,6 +112,7 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - Cards can be left out, such as ones that family members use.
   The exports still cover the same dates without them.
   `omny cards` saves the choice in the settings, and the website remembers it only along with the files.
+  The website remembers files unless that's turned off, only in the browser.
   It's never in the website's address, since it's from the files.
 - Wrapped's busiest week is any 7 days in a row.
   Its busiest day and week can start at another hour, such as 4 AM, but nothing else in it does.
