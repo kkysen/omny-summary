@@ -86,7 +86,7 @@ function Caps({ y, caps }: PartProps & { readonly caps: readonly ImageCap[] }) {
   return (
     <>
       <text class="title" x={MARGIN} y={y + 14}>
-        Subway and bus rides with other fares and caps
+        Subway and Bus Rides with Other Fares and Caps
       </text>
       {caps.map(({ name, cost, difference }, i) => {
         const line = y + HEADING + i * ROW + 14;
@@ -121,7 +121,7 @@ function Hours({
   return (
     <>
       <text class="title" x={MARGIN} y={y + 14}>
-        When I ride
+        When I Ride
       </text>
       {counts.map((hours, day) => (
         <g key={day}>
@@ -277,7 +277,7 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
     });
 
   const alt = [
-    `My OMNY summary, ${dates}`,
+    `My OMNY Summary, ${dates}`,
     ...facts.map(({ name, value }) => `${value} ${name}`),
     ...shown.map((measure) => graphTitle(measure, unit)),
     ...caps.map(({ name, cost, difference }) =>
@@ -285,7 +285,7 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
         .filter((part) => part !== null && part !== "")
         .join(" "),
     ),
-    ...(choices.hours ? ["When I ride"] : []),
+    ...(choices.hours ? ["When I Ride"] : []),
   ].join(", ");
 
   return (
@@ -301,7 +301,7 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
         >
           <rect class="background" width={WIDTH} height={height - 4} />
           <text class="heading-text" x={MARGIN} y={headerY + 20}>
-            My OMNY summary
+            My OMNY Summary
           </text>
           <text x={MARGIN} y={headerY + 42}>
             {dates}

@@ -440,10 +440,10 @@ test("a graph can be saved as it is", async () => {
     "document.querySelector('.chart').querySelectorAll('.column path').length",
   );
   const save = (type: string) =>
-    savedBy(`${labeled(`Save Rides by week as ${type}`)}.click()`);
+    savedBy(`${labeled(`Save Rides by Week as ${type}`)}.click()`);
   const svg = await save("SVG");
   expect(svg.name).toBe("omny-rides-by-week.svg");
-  expect(svg.text).toContain(">Rides by week</text>");
+  expect(svg.text).toContain(">Rides by Week</text>");
   expect(svg.text).toMatch(/>Weeks of \w+ \d\d, 202\d to Dec 01, 2026</);
   // Nothing that's out of view, or only for the page, is hidden in it.
   expect(svg.text.match(/V160Z"/g)).toHaveLength(columns);
@@ -483,9 +483,9 @@ test("the summary can be saved as an image, without what's personal", async () =
   expect(all.name).toBe("omny-summary.svg");
   for (const text of [
     "Feb 12, 2024 to Dec 05, 2026",
-    "Paid by week",
-    "When I ride",
-    "Subway and bus rides with other fares and caps",
+    "Paid by Week",
+    "When I Ride",
+    "Subway and Bus Rides with Other Fares and Caps",
     "What I paid for these rides",
   ]) {
     expect(all.text).toContain(`>${text}</text>`);
@@ -504,13 +504,13 @@ test("the summary can be saved as an image, without what's personal", async () =
   await checkImage("Dollar amounts");
   await checkImage("Exact dates");
   await checkImage("When you ride");
-  await waitFor(`!${IMAGE}.textContent.includes("When I ride")`);
+  await waitFor(`!${IMAGE}.textContent.includes("When I Ride")`);
   const { text } = await save("SVG");
   expect(text).toContain(">Feb 2024 to Dec 2026</text>");
-  expect(text).toContain(">Rides by month</text>");
+  expect(text).toContain(">Rides by Month</text>");
   // Only the names of the other fares and caps have money.
   expect(text).not.toMatch(/>\$[\d,]+(\.\d\d)?</);
-  expect(text).not.toMatch(/Paid|by week|[A-Z][a-z]{2} \d\d, \d{4}/);
+  expect(text).not.toMatch(/Paid|by Week|[A-Z][a-z]{2} \d\d, \d{4}/);
   expect(text).toMatch(/>\d+\.\d% (more|less)</);
 });
 

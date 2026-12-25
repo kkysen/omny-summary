@@ -108,3 +108,25 @@ export function modeName(mode: string): string {
       return mode;
   }
 }
+
+const SMALL_WORDS: ReadonlySet<string> = new Set([
+  "a",
+  "and",
+  "by",
+  "of",
+  "per",
+  "the",
+  "with",
+]);
+
+/** `Rides by week` as `Rides by Week`, for the title of an image. */
+export function titleCase(text: string): string {
+  return text
+    .split(" ")
+    .map((word, i) =>
+      i > 0 && SMALL_WORDS.has(word)
+        ? word
+        : word.slice(0, 1).toUpperCase() + word.slice(1),
+    )
+    .join(" ");
+}

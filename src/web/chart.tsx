@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { TrendPoint, TrendUnit } from "../core/trends.ts";
-import { formatCount, MONTHS } from "../display/format.ts";
+import { formatCount, MONTHS, titleCase } from "../display/format.ts";
 import { type Measure, pointName } from "../display/measures.ts";
 import {
   type GraphText,
@@ -228,7 +228,7 @@ export function Plot({
 
 /** What a graph is of, for when it's not on the page. */
 export function graphTitle(measure: Measure, unit: TrendUnit): string {
-  return `${measure.longName ?? measure.name} by ${unit}`;
+  return titleCase(`${measure.longName ?? measure.name} by ${unit}`);
 }
 
 /** What the page says around the graphs. */
