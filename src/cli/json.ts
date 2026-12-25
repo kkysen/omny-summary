@@ -83,6 +83,10 @@ export function summaryJson(summary: Summary, options: SummaryOptions): string {
       expectedWithoutFreeRides: check.expectedWithoutFreeRides,
       differences: check.differences.flatMap(differenceJson),
     },
+    halfFares: {
+      rides: summary.halfFareRides,
+      saved: summary.halfFareSaved,
+    },
     asOf: summary.asOf,
     currentWeeks: summary.currentWeeks.map(({ card, ...week }) => ({
       card: cardIndex(card),

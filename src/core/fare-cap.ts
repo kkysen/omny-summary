@@ -1,5 +1,5 @@
 import type { Trip } from "./export.ts";
-import { fareOn } from "./fares.ts";
+import { fareFor, isHalfFareAmount } from "./fares.ts";
 import { type Cents, divideRounded } from "./money.ts";
 import {
   addDays,
@@ -55,8 +55,12 @@ export const FARE_CAP_PRESETS: readonly FareCapPreset[] = [
   },
   { name: "No cap", cap: { days: 7, cap: null, fare: null } },
   {
-    name: "Reduced Fare, since 2026",
+    name: "Fair Fares or Reduced Fare, since 2026",
     cap: { days: 7, cap: 1750, fare: 150 },
+  },
+  {
+    name: "Fair Fares or Reduced Fare, 2023 to 2025",
+    cap: { days: 7, cap: 1700, fare: 145 },
   },
   {
     name: "7-day unlimited MetroCard, 2023 to 2025",
@@ -108,7 +112,27 @@ function isOver({ days }: FareCap, start: LocalDate, date: LocalDate): boolean {
 }
 
 /**
+ * What `cap` is for rides with half fares: half of everything,
+ * with the fare rounded down to 5 cents, as the real ones are.
+ * One whose fare is already a half fare stays the same.
+ */
+function halfOf(cap: FareCap): FareCap {
+  if (cap.fare !== null && isHalfFareAmount(cap.fare)) {
+    return cap;
+  }
+  return {
+    ...cap,
+    cap: cap.cap === null ? null : divideRounded(cap.cap, 2),
+    fare:
+      cap.fare === null
+        ? null
+        : Math.floor(cap.fare / 10) * 5 || divideRounded(cap.fare, 2),
+  };
+}
+
+/**
  * What `rides`, oldest first and without transfers, would have cost with `cap`.
+ * Ones with half fares pay half of the fare and cap.
  * Only the ones in `range` are added up, but the ones before it can count toward the same cap.
  */
 export function simulateFareCap(
@@ -116,16 +140,22 @@ export function simulateFareCap(
   cap: FareCap,
   range: DateRange = ALL_DATES,
 ): FareCapResult {
-  const limit = cap.cap ?? Infinity;
   const isPass = cap.isPass === true && cap.cap !== null;
   const fares = new Set<Cents>();
   let count = 0;
   let uncappedFare = 0;
   let cappedFare = 0;
   let capsHit = 0;
+  /** The highest fare used, and the cap for it, which is lower for half fares. */
+  let highest = { fare: cap.fare ?? 0, limit: cap.cap ?? Infinity };
 
   // OMNY caps each card separately, but someone with a pass would use it for every ride.
-  for (const cardRides of isPass ? [rides] : byCard(rides)) {
+  const groups = byCard(
+    isPass ? rides.map((ride) => ({ ...ride, card: "" })) : rides,
+  );
+  for (const cardRides of groups) {
+    const own = cardRides[0]?.isHalfFare ? halfOf(cap) : cap;
+    const limit = own.cap ?? Infinity;
     let first: LocalDate | null = null;
     let spent = 0;
     for (const ride of cardRides) {
@@ -134,7 +164,7 @@ export function simulateFareCap(
         first = capStart(cap, date);
         spent = 0;
       }
-      const fare = cap.fare ?? fareOn(date);
+      const fare = own.fare ?? fareFor(ride);
       const charged = isPass ? limit - spent : Math.min(fare, limit - spent);
       spent += charged;
       if (!isInRange(range, ride.time)) {
@@ -142,6 +172,9 @@ export function simulateFareCap(
       }
       count++;
       fares.add(fare);
+      if (cap.fare === null && fare > highest.fare) {
+        highest = { fare, limit };
+      }
       uncappedFare += fare;
       cappedFare += charged;
       if (charged > 0 && spent === limit) {
@@ -150,19 +183,17 @@ export function simulateFareCap(
     }
   }
 
-  const sorted = [...fares].sort((a, b) => a - b);
-  const newestFare = cap.fare ?? sorted.at(-1);
   return {
     cap,
     rides: count,
-    fares: sorted,
+    fares: [...fares].sort((a, b) => a - b),
     uncappedFare,
     cappedFare,
     capsHit,
     breakEvenRides:
-      cap.cap === null || !newestFare
+      cap.cap === null || highest.fare === 0
         ? null
-        : Math.floor(cap.cap / newestFare) + 1,
+        : Math.floor(highest.limit / highest.fare) + 1,
   };
 }
 

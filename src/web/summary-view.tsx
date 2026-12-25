@@ -11,6 +11,7 @@ import { capWeeks, type WeeklyCapDifference } from "../core/weekly-cap.ts";
 import { CAP_WEEKS_NOTE, reachedText } from "../display/cap-weeks.ts";
 import { splitCostText } from "../display/cards.ts";
 import { currentWeekNote, untilFreeText } from "../display/current-week.ts";
+import { halfFareText } from "../display/half-fares.ts";
 import { oddChargesMessage } from "../display/odd-charges.ts";
 import {
   cardEnd,
@@ -271,8 +272,24 @@ function Money({ summary }: SectionProps) {
               "",
             ],
           },
+          ...(summary.halfFareRides > 0
+            ? [
+                {
+                  cells: [
+                    "Saved by half fares",
+                    <span class="good">
+                      {formatMoney(summary.halfFareSaved)}
+                    </span>,
+                    "",
+                  ],
+                },
+              ]
+            : []),
         ]}
       />
+      {summary.halfFareRides > 0 && (
+        <p class="note">{halfFareText(summary.halfFareRides)}</p>
+      )}
     </section>
   );
 }

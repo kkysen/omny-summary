@@ -14,6 +14,7 @@ import { splitCostText } from "../display/cards.ts";
 import {
   fareCapDescription,
   fareCapLength,
+  HALF_FARE_NOTE,
   PASS_NOTE,
 } from "../display/fare-cap-text.ts";
 import {
@@ -29,6 +30,7 @@ import {
   modeName,
   WEEKDAYS,
 } from "../display/format.ts";
+import { halfFareText } from "../display/half-fares.ts";
 import { excludedText } from "./cards.ts";
 import { type Column, Layout, type Output, type Row } from "./layout.ts";
 import { type TrendChoice, type Trends, trendsText } from "./trends-text.ts";
@@ -140,8 +142,22 @@ function money(layout: Layout, summary: Summary): string {
             "",
           ],
         },
+        ...(summary.halfFareRides > 0
+          ? [
+              {
+                cells: [
+                  "Saved by half fares",
+                  layout.style("green", formatMoney(summary.halfFareSaved)),
+                  "",
+                ],
+              },
+            ]
+          : []),
       ],
     ),
+    summary.halfFareRides > 0
+      ? layout.note(halfFareText(summary.halfFareRides))
+      : [],
   );
 }
 
@@ -424,6 +440,7 @@ function fareCaps(
     layout.note(
       "What your subway and bus rides would have cost with other caps, without transfers.",
     ),
+    summary.halfFareRides > 0 ? layout.note(HALF_FARE_NOTE) : [],
     results.some(({ cap }) => cap.isPass) ? layout.note(PASS_NOTE) : [],
     rideChange === 0
       ? []

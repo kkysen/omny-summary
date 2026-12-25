@@ -9,15 +9,15 @@ import {
   type FareCapResult,
   simulateFareCap,
 } from "../core/fare-cap.ts";
-import { fareOn } from "../core/fares.ts";
+import { fareFor } from "../core/fares.ts";
 import type { Cents } from "../core/money.ts";
 import type { Summary } from "../core/summary.ts";
-import { dateOf } from "../core/time.ts";
 import { realFares } from "../core/weekly-cap.ts";
 import {
   fareCapDescription,
   fareCapLength,
   fareCapText,
+  HALF_FARE_NOTE,
   PASS_NOTE,
 } from "../display/fare-cap-text.ts";
 import {
@@ -240,7 +240,7 @@ export function FareCaps({ summary, address, onChange }: FareCapsProps) {
     [summary, rides, rideChange],
   );
   const realFareRange = useMemo(
-    () => formatFares(summary.rides.map(({ time }) => fareOn(dateOf(time)))),
+    () => formatFares(summary.rides.map(fareFor)),
     [summary],
   );
 
@@ -320,6 +320,7 @@ export function FareCaps({ summary, address, onChange }: FareCapsProps) {
           );
         })}
       </ul>
+      {summary.halfFareRides > 0 && <p class="note">{HALF_FARE_NOTE}</p>}
       {results.some(({ cap }) => cap.isPass) && <p class="note">{PASS_NOTE}</p>}
 
       <label class="field add">

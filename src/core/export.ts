@@ -19,6 +19,8 @@ export interface Trip {
   readonly mode: string;
   readonly productType: string;
   readonly fare: Cents;
+  /** If it's with Fair Fares or Reduced Fare. Exports don't say, so `markHalfFares` finds out. */
+  readonly isHalfFare?: boolean;
 }
 
 /** A `trip_history.csv` from OMNY. */

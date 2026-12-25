@@ -63,6 +63,10 @@ export function parseFareCap(text: string): FareCap | null {
 export const PASS_NOTE =
   "A pass is one for all of your cards, bought again on the first ride after the last one ends, even if it isn't worth it.";
 
+/** For when some rides have half fares. */
+export const HALF_FARE_NOTE =
+  "Your rides with Fair Fares or Reduced Fare pay half of each fare and cap here, unless it's already a half fare.";
+
 function amountText(amount: Cents): string {
   return formatDollars(amount).replace(/\.00$/, "");
 }

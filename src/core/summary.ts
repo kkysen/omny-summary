@@ -1,11 +1,10 @@
 import { combineTrips, coveredPeriods } from "./combine.ts";
 import { coveredUntil } from "./coverage.ts";
 import type { Export, Trip } from "./export.ts";
-import { fareOn } from "./fares.ts";
+import { fareFor, markHalfFares } from "./fares.ts";
 import { type Cents, divideRounded, sum } from "./money.ts";
 import {
   ALL_DATES,
-  dateOf,
   type DateRange,
   daysBetween,
   earlier,
@@ -20,6 +19,7 @@ import {
   checkWeeklyCaps,
   type CurrentWeek,
   currentWeeks,
+  realFares,
   type WeeklyCapCheck,
 } from "./weekly-cap.ts";
 
@@ -55,6 +55,13 @@ export interface Summary {
   readonly rideFare: Cents;
   readonly weeksCapped: number;
   readonly fareCapSaved: Cents;
+  /** The ones in `rides` with Fair Fares or Reduced Fare. */
+  readonly halfFareRides: number;
+  /**
+   * How much more they would have cost with full fares, and the full weekly cap.
+   * It compares the real caps, not what was charged, so OMNY's mistakes don't matter.
+   */
+  readonly halfFareSaved: Cents;
   readonly weeklyCapCheck: WeeklyCapCheck;
   /** The end of the newest export, or of the range if that's earlier. */
   readonly asOf: LocalTime;
@@ -91,7 +98,13 @@ export function isTransfer(trip: Trip): boolean {
 
 /** What `rides` would have cost without the weekly cap. */
 export function uncappedFareOf(rides: readonly Trip[]): Cents {
-  return sum(rides.map((ride) => fareOn(dateOf(ride.time))));
+  return sum(rides.map(fareFor));
+}
+
+function halfFareSavings(allRides: readonly Trip[], range: DateRange): Cents {
+  const half = allRides.filter(({ isHalfFare }) => isHalfFare);
+  const full = half.map((ride): Trip => ({ ...ride, isHalfFare: false }));
+  return realFares(full, range).fare - realFares(half, range).fare;
 }
 
 function countValues<T>(values: readonly T[]): Count<T>[] {
@@ -120,8 +133,8 @@ export function summarize(
   const periods = allPeriods.flatMap(
     (period) => limitPeriod(period, range) ?? [],
   );
-  const allRides = allTrips.filter(isRide);
-  const rides = trips.filter(isRide);
+  const allRides = markHalfFares(allTrips.filter(isRide));
+  const rides = allRides.filter(({ time }) => isInRange(range, time));
   const rideFare = sum(rides.map((ride) => ride.fare));
 
   return {
@@ -146,6 +159,8 @@ export function summarize(
     rideFare,
     weeksCapped: capReachedDates(rides).length,
     fareCapSaved: uncappedFareOf(rides) - rideFare,
+    halfFareRides: rides.filter(({ isHalfFare }) => isHalfFare).length,
+    halfFareSaved: halfFareSavings(allRides, range),
     weeklyCapCheck: checkWeeklyCaps(allRides, allPeriods, range),
     asOf,
     currentWeeks: currentWeeks(allRides, allPeriods, asOf),

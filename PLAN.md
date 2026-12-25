@@ -54,6 +54,21 @@ Checked on 2026-12-23, without signing in unless noted:
 | 2023-08-20 | $2.90 | $34        | 7 days from the first ride |
 | 2026-01-04 | $3.00 | $35        | 7 days from the first ride |
 
+Fair Fares and Reduced Fare cost the same, half as much:
+
+| From       | Fare  | Weekly cap |
+| ---------- | ----- | ---------- |
+| 2022-02-28 | $1.35 | $16.50     |
+| 2023-08-20 | $1.45 | $17        |
+| 2026-01-04 | $1.50 | $17.50     |
+
+The cap is always half of the full one.
+Exports don't say which rides have them, but the fares do:
+the cap never leaves exactly half a fare to pay for a full-fare ride.
+So they're found from the fares, for each card, and there's no setting for them.
+The two programs can't be told apart.
+We haven't seen a real export with half fares yet.
+
 Caps are per card.
 Transfers and group trips don't count toward them.
 OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is for.

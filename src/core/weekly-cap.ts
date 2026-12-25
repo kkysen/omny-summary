@@ -1,5 +1,11 @@
 import type { Trip } from "./export.ts";
-import { fareOn, fareRulesOn, isInWeek, lastDayOfWeek } from "./fares.ts";
+import {
+  fareFor,
+  fareRulesFor,
+  fareRulesOn,
+  isInWeek,
+  lastDayOfWeek,
+} from "./fares.ts";
 import { type Cents, sum } from "./money.ts";
 import {
   ALL_DATES,
@@ -49,9 +55,17 @@ interface ExpectedFare {
   readonly expected: Cents;
 }
 
-/** Group by card, since OMNY caps each one separately. */
+/**
+ * Group by card, since OMNY caps each one separately.
+ * If a card changed to or from half fares, those have a cap of their own too.
+ */
 export function byCard<T extends Trip>(rides: readonly T[]): T[][] {
-  return [...Map.groupBy(rides, (ride) => ride.card).values()];
+  return [
+    ...Map.groupBy(
+      rides,
+      ({ card, isHalfFare }) => `${isHalfFare ? "half" : "full"} ${card}`,
+    ).values(),
+  ];
 }
 
 /**
@@ -66,7 +80,7 @@ export function capReachedDates(rides: readonly Trip[]): LocalDate[] {
     let runStart: LocalDate | null = null;
     for (const ride of cardRides) {
       const date = dateOf(ride.time);
-      if (ride.fare >= fareOn(date)) {
+      if (ride.fare >= fareFor(ride)) {
         runStart = null;
       } else if (runStart === null || daysBetween(runStart, date) >= 7) {
         runStart = date;
@@ -94,7 +108,7 @@ function weeklyCapFares(
   for (const ride of rides) {
     const date = dateOf(ride.time);
     const isNewWeek = first === null || !isInWeek(first, date);
-    const rules = fareRulesOn(date);
+    const rules = fareRulesFor(ride);
     const cap = rules.weeklyCap ?? Infinity;
     const fare = Math.min(rules.fare, isNewWeek ? cap : cap - spent);
     if (skipIfNoLongerFree && ride.fare === 0 && fare > 0) {
@@ -149,9 +163,7 @@ function matchesWeeklyCap(week: readonly Trip[]): boolean {
 function isCappedWeek(week: readonly Trip[]): boolean {
   const last = week.at(-1);
   return (
-    last !== undefined &&
-    last.fare < fareOn(dateOf(last.time)) &&
-    matchesWeeklyCap(week)
+    last !== undefined && last.fare < fareFor(last) && matchesWeeklyCap(week)
   );
 }
 
@@ -245,6 +257,9 @@ export function currentWeeks(
   if (!period) {
     return [];
   }
+  const lastRides = new Map(
+    rides.filter(({ time }) => time <= asOf).map((ride) => [ride.card, ride]),
+  );
   return byCard(rides).flatMap((cardRides) => {
     const inPeriod = cardRides.filter(
       ({ time }) => time >= period.start && time <= asOf,
@@ -253,11 +268,12 @@ export function currentWeeks(
     const week = splitWeeks(checked.length > 0 ? checked : inPeriod).at(-1);
     const first = week?.rides[0];
     const last = week?.rides.at(-1);
-    if (!week || !first || !last) {
+    // If the card changed to or from half fares, the week before that doesn't matter anymore.
+    if (!week || !first || !last || last !== lastRides.get(last.card)) {
       return [];
     }
     const start = dateOf(first.time);
-    const { weeklyCap: cap, fare } = fareRulesOn(dateOf(last.time));
+    const { weeklyCap: cap, fare } = fareRulesFor(last);
     if (cap === null || !isInWeek(start, dateOf(asOf))) {
       return [];
     }
@@ -330,7 +346,6 @@ export function capWeeks(
           ) {
             return [];
           }
-          const full = (ride: Trip) => fareOn(dateOf(ride.time));
           const end = lastDayOfWeek(dateOf(first.time));
           return [
             {
@@ -339,12 +354,12 @@ export function capWeeks(
               end,
               isPartial: dateOf(until) <= end,
               reached:
-                week.find((ride) => ride.fare < full(ride))?.time ?? null,
+                week.find((ride) => ride.fare < fareFor(ride))?.time ?? null,
               countedFrom,
               rides: week.length,
               freeRides: week.filter(({ fare }) => fare === 0).length,
               paid: sum(week.map(({ fare }) => fare)),
-              saved: sum(week.map((ride) => full(ride) - ride.fare)),
+              saved: sum(week.map((ride) => fareFor(ride) - ride.fare)),
             },
           ];
         },
