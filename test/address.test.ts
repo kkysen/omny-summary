@@ -5,6 +5,7 @@ import {
   FARE_CAP_PRESETS,
   type FareCap,
 } from "../src/core/fare-cap.ts";
+import type { LocalDate } from "../src/core/time.ts";
 import {
   FARE_CAP_EXAMPLES,
   fareCapDescription,
@@ -76,6 +77,7 @@ test("the address only has what isn't the default", () => {
       for (const page of ["summary", "wrapped"] as const) {
         const address = {
           page,
+          range: { from: "2025-01-31" as LocalDate, to: null },
           year: 2025,
           dayStart: 4,
           weekStart: 6,
@@ -99,9 +101,12 @@ test("weeks can be the ones that OMNY counted", () => {
 
 test("wrong parts of an address are left out", () => {
   expect(
-    parseAddress("#page=x&year=1&day=24&week=x&cap=oops&cap=no+cap&rides=1e9"),
+    parseAddress(
+      "#page=x&year=1&day=24&week=x&cap=oops&cap=no+cap&rides=1e9&from=0002-01-01&to=2025-02-30",
+    ),
   ).toEqual({
     page: "summary",
+    range: { from: null, to: null },
     year: null,
     dayStart: 0,
     weekStart: "cap",

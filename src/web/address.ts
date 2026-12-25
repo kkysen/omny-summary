@@ -1,4 +1,10 @@
 import { COMPARED_CAPS, type FareCap } from "../core/fare-cap.ts";
+import {
+  ALL_DATES,
+  type DateRange,
+  type LocalDate,
+  parseLocalDate,
+} from "../core/time.ts";
 import type { WeekStart } from "../core/trends.ts";
 import { fareCapText, parseFareCap } from "../display/fare-cap-text.ts";
 import { WEEKDAY_NAMES } from "../display/format.ts";
@@ -11,6 +17,8 @@ export type Page = "summary" | "wrapped";
  */
 export interface Address {
   readonly page: Page;
+  /** The dates that the summary counts. */
+  readonly range: DateRange;
   /** The year on the Wrapped page, or `null` for the default. */
   readonly year: number | null;
   /** The hour that a day starts at for the busiest one. */
@@ -34,6 +42,7 @@ const OMNY_WEEKS = "omny";
 
 const DEFAULT: Address = {
   page: "summary",
+  range: ALL_DATES,
   year: null,
   dayStart: 0,
   weekStart: "cap",
@@ -48,6 +57,7 @@ function capTexts(caps: readonly FareCap[]): string[] {
 /** What's after the `#`, which browsers don't send to the server. Only has what isn't the default. */
 export function formatAddress({
   page,
+  range,
   year,
   dayStart,
   weekStart,
@@ -57,6 +67,12 @@ export function formatAddress({
   const params = new URLSearchParams();
   if (page !== DEFAULT.page) {
     params.set("page", page);
+  }
+  if (range.from !== null) {
+    params.set("from", range.from);
+  }
+  if (range.to !== null) {
+    params.set("to", range.to);
   }
   if (year !== DEFAULT.year) {
     params.set("year", String(year));
@@ -84,6 +100,11 @@ export function formatAddress({
   return params.toString();
 }
 
+/** A date that could have trips, not one that's still being typed, like year 2. */
+export function parseRangeDate(text: string): LocalDate | null {
+  return /^20\d\d-/.test(text) ? parseLocalDate(text) : null;
+}
+
 function parseWeekStart(text: string | null): WeekStart {
   if (text === OMNY_WEEKS) {
     return "cap";
@@ -104,6 +125,10 @@ export function parseAddress(hash: string): Address {
   const dayStart = params.get("day") ?? "";
   return {
     page: params.get("page") === "wrapped" ? "wrapped" : "summary",
+    range: {
+      from: parseRangeDate(params.get("from") ?? ""),
+      to: parseRangeDate(params.get("to") ?? ""),
+    },
     year: /^20\d\d$/.test(year) ? Number(year) : DEFAULT.year,
     dayStart: /^(1?\d|2[0-3])$/.test(dayStart)
       ? Number(dayStart)

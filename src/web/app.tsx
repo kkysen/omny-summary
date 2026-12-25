@@ -7,9 +7,10 @@ import {
 } from "preact/hooks";
 
 import { allCards, withoutCards } from "../core/cards.ts";
-import { summarize } from "../core/summary.ts";
+import { coveredPeriods } from "../core/combine.ts";
+import { NoTripsError, summarize, type Summary } from "../core/summary.ts";
 import type { Export } from "../core/export.ts";
-import { dateOf } from "../core/time.ts";
+import { ALL_DATES, dateOf, type DateRange } from "../core/time.ts";
 import { cardName, formatCount, formatDate } from "../display/format.ts";
 import { useAddress } from "./address-bar.ts";
 import {
@@ -18,6 +19,7 @@ import {
   filesInPickedFolder,
   pickedFiles,
 } from "./dropped.ts";
+import { DateRangeChoice } from "./date-range.tsx";
 import { DownloadHelp } from "./download-help.tsx";
 import { exampleFiles } from "./example.ts";
 import {
@@ -361,6 +363,31 @@ function CardChoices({
   );
 }
 
+/** `null` if there are no trips in the range. */
+function summarizeRange(
+  exports: readonly Export[],
+  range: DateRange,
+): Summary | null {
+  try {
+    return summarize(exports, range);
+  } catch (error) {
+    if (error instanceof NoTripsError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/** The first and last date in the files. */
+function datesIn(exports: readonly Export[]): DateRange {
+  const periods = coveredPeriods(exports);
+  const [first] = periods;
+  const last = periods.at(-1);
+  return first && last
+    ? { from: dateOf(first.start), to: dateOf(last.end) }
+    : ALL_DATES;
+}
+
 const PAGES: readonly { readonly page: Page; readonly name: string }[] = [
   { page: "summary", name: "Summary" },
   { page: "wrapped", name: "Wrapped" },
@@ -380,11 +407,13 @@ export function App() {
     () => withoutCards(exports, excludedCards),
     [exports, excludedCards],
   );
+  const hasTrips = counted.some(({ trips }) => trips.length > 0);
+  const { from, to } = address.range;
   const summary = useMemo(
-    () =>
-      counted.some(({ trips }) => trips.length > 0) ? summarize(counted) : null,
-    [counted],
+    () => summarizeRange(counted, { from, to }),
+    [counted, from, to],
   );
+  const limits = useMemo(() => datesIn(counted), [counted]);
   const add = (dropped: readonly DroppedFile[]) => void state.add(dropped);
 
   return (
@@ -480,13 +509,27 @@ export function App() {
         )}
       </section>
 
-      {!isExample && (address.page === "summary" || !summary) && (
+      {!isExample && (address.page === "summary" || !hasTrips) && (
         <DownloadHelp
           exports={exports}
           hasBadFiles={files.some(({ problem }) => problem !== null)}
         />
       )}
 
+      {hasTrips && address.page === "summary" && (
+        <DateRangeChoice
+          range={address.range}
+          limits={limits}
+          onChange={changeAddress}
+        />
+      )}
+      {hasTrips && !summary && address.page === "summary" && (
+        <p>
+          {from !== null && to !== null && from > to
+            ? "The first date is after the last one, so there's nothing to show."
+            : "You have no trips in these dates."}
+        </p>
+      )}
       {summary && address.page === "summary" && (
         <SummaryView
           summary={summary}
@@ -494,14 +537,14 @@ export function App() {
           onChange={changeAddress}
         />
       )}
-      {summary && address.page === "wrapped" && (
+      {hasTrips && address.page === "wrapped" && (
         <WrappedView
           exports={counted}
           address={address}
           onChange={changeAddress}
         />
       )}
-      {!summary && files.some(({ problem }) => problem === null) && (
+      {!hasTrips && files.some(({ problem }) => problem === null) && (
         <p>
           {exports.some(({ trips }) => trips.length > 0)
             ? "Every card is unchecked, so there's nothing to show."

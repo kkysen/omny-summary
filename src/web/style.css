@@ -578,6 +578,7 @@ progress {
 }
 
 input[type="number"],
+input[type="date"],
 select {
   max-width: 100%;
   min-height: 40px;

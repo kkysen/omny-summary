@@ -533,6 +533,40 @@ test("half fares can be left off the image, with what would show them", async ()
   ).not.toMatch(/\$|half/);
 });
 
+test("the summary can be limited to some dates", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Dates to count");
+  const choose = (i: number, date: string) =>
+    view.evaluate(`(() => {
+      const input = document.querySelectorAll("[type=date]")[${i}];
+      input.value = ${JSON.stringify(date)};
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+  const dates = () =>
+    view.evaluate<string>(
+      "document.querySelector('[aria-label=Dates]').innerText",
+    );
+  expect(await dates()).toContain("Feb 12, 2024");
+  // A year that's still being typed.
+  await choose(0, "0002-03-01");
+  expect(await dates()).toContain("Feb 12, 2024");
+  await choose(0, "2026-03-01");
+  await waitFor("location.hash === '#from=2026-03-01'");
+  expect(await dates()).toContain("Mar 01, 2026");
+  expect(await dates()).not.toContain("2025");
+  await choose(1, "2026-03-31");
+  await waitFor("location.hash === '#from=2026-03-01&to=2026-03-31'");
+  expect(await dates()).toContain("Mar 31, 2026");
+  await choose(1, "2026-02-01");
+  await waitForText("The first date is after the last one");
+  await choose(1, "");
+  await waitFor("location.hash === '#from=2026-03-01'");
+  await clickButton("All dates");
+  await waitFor("location.hash === ''");
+  expect(await dates()).toContain("Feb 12, 2024");
+});
+
 test("cards can be left out, which is remembered with the files", async () => {
   const rows = [
     { time: "2025-03-04 08:00:00", fare: 290, card: "MINE-1111" },

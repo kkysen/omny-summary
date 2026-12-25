@@ -251,8 +251,8 @@ export function TrendsSection(props: TrendsSectionProps) {
         <p class="note">
           {hasPartial && (
             <>
-              <span class="swatch" /> Your files have only part of this {unit}
-              .{" "}
+              <span class="swatch" /> Your files, or the dates you chose, have
+              only part of this {unit}.{" "}
             </>
           )}
           {hasMissing && `A ${unit} without a line under it has no data.`}
