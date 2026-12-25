@@ -391,6 +391,77 @@ test("the graphs zoom in and move together", async () => {
   );
 });
 
+interface Saved {
+  readonly name: string;
+  readonly text: string;
+  /** In pixels, or `null` if it isn't an image. */
+  readonly size: readonly [number, number] | null;
+}
+
+/** What `click` saves, without the browser really downloading it. */
+async function savedBy(click: string): Promise<Saved> {
+  await view.evaluate(`(() => {
+    delete window.saved;
+    const { createObjectURL } = URL;
+    const { click } = HTMLAnchorElement.prototype;
+    let blob;
+    URL.createObjectURL = (made) => {
+      blob = made;
+      return createObjectURL.call(URL, made);
+    };
+    HTMLAnchorElement.prototype.click = async function () {
+      URL.createObjectURL = createObjectURL;
+      HTMLAnchorElement.prototype.click = click;
+      const isPng = blob.type === "image/png";
+      const bitmap = isPng ? await createImageBitmap(blob) : null;
+      window.saved = {
+        name: this.download,
+        text: isPng ? "" : await blob.text(),
+        size: bitmap && [bitmap.width, bitmap.height],
+      };
+    };
+    ${click};
+  })()`);
+  await waitFor("window.saved !== undefined");
+  return view.evaluate<Saved>("window.saved");
+}
+
+function labeled(label: string): string {
+  return `document.querySelector(${JSON.stringify(`[aria-label="${label}"]`)})`;
+}
+
+test("a graph can be saved as it is", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Over time");
+  await clickButton("+");
+  await waitForText("Drag a graph to move.");
+  const columns = await view.evaluate<number>(
+    "document.querySelector('.chart').querySelectorAll('.column path').length",
+  );
+  const save = (type: string) =>
+    savedBy(`${labeled(`Save Rides by week as ${type}`)}.click()`);
+  const svg = await save("SVG");
+  expect(svg.name).toBe("omny-rides-by-week.svg");
+  expect(svg.text).toContain(">Rides by week</text>");
+  expect(svg.text).toMatch(/>Weeks of \w+ \d\d, 202\d to Dec 01, 2026</);
+  // Nothing that's out of view, or only for the page, is hidden in it.
+  expect(svg.text.match(/V160Z"/g)).toHaveLength(columns);
+  expect(svg.text).not.toMatch(/aria-|class=|role=|var\(|light-dark/);
+  expect(svg.text).toMatch(/<path [^>]*fill="rgb/);
+
+  // The logo is in the file, and the only link is to the website.
+  expect(svg.text).toContain('id="cardShape"');
+  expect(svg.text).toContain(" by Khyber Sen</text>");
+  expect(svg.text.match(/href="[^#][^"]*"/g)).toEqual([
+    'href="https://kkysen.github.io/omny-summary/"',
+  ]);
+
+  const png = await save("PNG");
+  expect(png.name).toBe("omny-rides-by-week.png");
+  expect(png.size?.[0]).toBeGreaterThanOrEqual(1280);
+});
+
 test("cards can be left out, which is remembered with the files", async () => {
   const rows = [
     { time: "2025-03-04 08:00:00", fare: 290, card: "MINE-1111" },

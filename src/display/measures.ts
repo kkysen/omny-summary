@@ -12,6 +12,8 @@ import {
 /** Something to graph for each year, month, or week. */
 export interface Measure {
   readonly name: string;
+  /** For when `name` isn't clear without the others. */
+  readonly longName?: string;
   /** What `value` is in, with money in cents. */
   readonly unit: "count" | "money";
   /** `null` if there's nothing to measure, such as the fare per ride without rides. */
@@ -52,6 +54,7 @@ export const RIDES = count("Rides", (point) => point.rides, true);
 export const PAID = money("Paid", (point) => point.totalFare, true);
 export const PER_RIDE: Measure = {
   name: "Per ride",
+  longName: "Paid per ride",
   unit: "money",
   value: ({ rideFare, rides }) => (rides === 0 ? null : rideFare / rides),
   text: ({ rideFare, rides }) => formatPerRide(rideFare, rides),

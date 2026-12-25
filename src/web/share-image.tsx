@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { Wrapped } from "../core/wrapped.ts";
 import { formatCount, MONTHS } from "../display/format.ts";
@@ -7,11 +7,22 @@ import {
   shareFacts,
   wrappedTitle,
 } from "../display/wrapped-text.ts";
+import {
+  AUTHOR,
+  canShare,
+  canvasBlob,
+  saveFile,
+  shareFile,
+  SITE,
+  useAttempt,
+} from "./image-file.ts";
+import icon from "./icon.svg";
 
 /** The shape that most apps show without cropping. */
 const WIDTH = 1080;
 const HEIGHT = 1350;
 const MARGIN = 80;
+const LOGO = 130;
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 /** The same in light and dark mode, since the image is seen somewhere else. */
 const COLORS = {
@@ -54,6 +65,7 @@ function draw(
   canvas: HTMLCanvasElement,
   wrapped: Wrapped,
   choices: ShareChoices,
+  logo: HTMLImageElement | null,
 ): void {
   const context = canvas.getContext("2d");
   if (!context) {
@@ -64,6 +76,10 @@ function draw(
   background.addColorStop(1, COLORS.bottom);
   context.fillStyle = background;
   context.fillRect(0, 0, WIDTH, HEIGHT);
+
+  if (logo) {
+    context.drawImage(logo, WIDTH - MARGIN - LOGO, MARGIN - 10, LOGO, LOGO);
+  }
 
   const dim = { size: 40, color: COLORS.dim };
   write(context, `${wrappedTitle(wrapped)} on OMNY`, [MARGIN, 130], dim);
@@ -83,7 +99,7 @@ function draw(
   }
 
   // The rides in each month, in the room that's left.
-  const baseline = HEIGHT - 110;
+  const baseline = HEIGHT - 160;
   const top = 640 + Math.ceil(facts.length / 2) * 120;
   const slot = (WIDTH - 2 * MARGIN) / 12;
   const max = Math.max(1, ...wrapped.monthRides);
@@ -99,24 +115,12 @@ function draw(
     });
   }
   context.textAlign = "start";
-}
 
-function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) {
-        resolve(blob);
-      } else {
-        reject(new Error("the browser couldn't make the image"));
-      }
-    }, "image/png");
-  });
-}
-
-/** Whether this browser can send an image to other apps, which is mostly on phones. */
-function canShare(): boolean {
-  const file = new File([], "omny.png", { type: "image/png" });
-  return navigator.canShare?.({ files: [file] }) ?? false;
+  const y = HEIGHT - 48;
+  write(context, SITE, [MARGIN, y], { size: 30, color: COLORS.bar });
+  const { width } = context.measureText(SITE);
+  context.fillRect(MARGIN, y + 5, width, 2);
+  write(context, AUTHOR, [MARGIN + width + 9, y], { ...dim, size: 30 });
 }
 
 /** An image with the highlights. It's made in the browser, and only goes where the user sends it. */
@@ -126,42 +130,29 @@ export function ShareImage({ wrapped }: { readonly wrapped: Wrapped }) {
     money: false,
     times: false,
   });
-  const [problem, setProblem] = useState("");
+  const [logo, setLogo] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => setLogo(image);
+    image.src = icon;
+  }, []);
+  const [problem, attempt] = useAttempt();
   const name = `omny-${wrapped.year}.png`;
 
   useLayoutEffect(() => {
     if (canvas.current) {
-      draw(canvas.current, wrapped, choices);
+      draw(canvas.current, wrapped, choices, logo);
     }
-  }, [wrapped, choices]);
+  }, [wrapped, choices, logo]);
 
-  async function withImage(use: (image: Blob) => Promise<void> | void) {
-    if (!canvas.current) {
-      return;
-    }
-    try {
-      await use(await toBlob(canvas.current));
-      setProblem("");
-    } catch (error) {
-      // Closing the list of apps isn't a problem.
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        setProblem(
-          `Couldn't do that: ${error instanceof Error ? error.message : String(error)}`,
-        );
+  const withImage = (
+    use: (image: Blob, name: string) => Promise<void> | void,
+  ) =>
+    attempt(async () => {
+      if (canvas.current) {
+        await use(await canvasBlob(canvas.current), name);
       }
-    }
-  }
-
-  const save = (image: Blob) => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(image);
-    link.download = name;
-    link.click();
-    // The browser needs it until the download starts.
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-  };
-  const share = (image: Blob) =>
-    navigator.share({ files: [new File([image], name, { type: image.type })] });
+    });
 
   const alt = [
     `${wrappedTitle(wrapped)}: ${formatCount(wrapped.summary.rides.length)} rides`,
@@ -210,11 +201,11 @@ export function ShareImage({ wrapped }: { readonly wrapped: Wrapped }) {
             </label>
           </div>
           <div class="buttons">
-            <button type="button" onClick={() => void withImage(save)}>
+            <button type="button" onClick={() => void withImage(saveFile)}>
               Save the image
             </button>
             {canShare() && (
-              <button type="button" onClick={() => void withImage(share)}>
+              <button type="button" onClick={() => void withImage(shareFile)}>
                 Share it
               </button>
             )}

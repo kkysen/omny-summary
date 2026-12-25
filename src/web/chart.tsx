@@ -3,6 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { TrendPoint, TrendUnit } from "../core/trends.ts";
 import { formatCount, MONTHS } from "../display/format.ts";
 import { type Measure, pointName } from "../display/measures.ts";
+import {
+  type GraphText,
+  graphFile,
+  pngBlob,
+  saveFile,
+  svgBlob,
+  useAttempt,
+} from "./image-file.ts";
 import { niceTicks, tickLabels } from "./scale.ts";
 import {
   isFull,
@@ -88,6 +96,205 @@ function useWidth() {
   return { ref, width };
 }
 
+/** Where everything goes in a graph. */
+function layout(
+  { measure, points }: Pick<ChartProps, "measure" | "points">,
+  shown: View,
+  width: number,
+) {
+  const values = points.map((point) =>
+    point.days === 0 ? null : measure.value(point),
+  );
+  const ticks = niceTicks(Math.max(0, ...values.map((value) => value ?? 0)));
+  const top = ticks.at(-1) ?? 1;
+  const plotWidth = Math.max(1, width - LEFT - RIGHT);
+  const slot = plotWidth / (shown.end - shown.start);
+  return {
+    values,
+    ticks,
+    labels: tickLabels(ticks, measure.unit),
+    plotWidth,
+    slot,
+    yOf: (value: number) => BASELINE - (value / top) * (BASELINE - TOP),
+    middleOf: (i: number) => LEFT + (i - shown.start + 0.5) * slot,
+  };
+}
+
+type Layout = ReturnType<typeof layout>;
+
+function graphHeight(slot: number, unit: TrendUnit): number {
+  return BASELINE + (hasMonths(slot, unit) ? 40 : 24);
+}
+
+function Ticks({
+  layout: { ticks, labels, yOf },
+  width,
+}: {
+  readonly layout: Layout;
+  readonly width: number;
+}) {
+  return (
+    <>
+      {ticks.map((tick, i) => (
+        <g key={tick} aria-hidden="true">
+          {tick > 0 && (
+            <line
+              class="grid"
+              x1={LEFT}
+              x2={width - RIGHT}
+              y1={yOf(tick)}
+              y2={yOf(tick)}
+            />
+          )}
+          <text class="tick" x={LEFT - 8} y={yOf(tick)} dy="0.32em">
+            {labels[i]}
+          </text>
+        </g>
+      ))}
+    </>
+  );
+}
+
+function Column({
+  layout: { values, slot, yOf, middleOf },
+  point,
+  i,
+}: {
+  readonly layout: Layout;
+  readonly point: TrendPoint;
+  readonly i: number;
+}) {
+  const value = values[i] ?? 0;
+  const middle = middleOf(i);
+  const width = Math.min(
+    MAX_COLUMN_WIDTH,
+    Math.max(1, slot - Math.min(2, slot / 3)),
+  );
+  return (
+    <>
+      {value > 0 && (
+        <path
+          class={point.isPartial ? "partial" : "full"}
+          d={columnPath(
+            middle - width / 2,
+            // Never too short to see.
+            Math.min(BASELINE - 1, yOf(value)),
+            width,
+          )}
+        />
+      )}
+      {point.days > 0 && (
+        <line
+          class="baseline"
+          x1={middle - slot / 2}
+          x2={middle + slot / 2}
+          y1={BASELINE + 0.5}
+          y2={BASELINE + 0.5}
+        />
+      )}
+    </>
+  );
+}
+
+/** The height of a graph with month names, which is the most it can be. */
+export const PLOT_HEIGHT = BASELINE + 40;
+
+/** Only what a graph looks like, inside of another `svg`. */
+export function Plot({
+  measure,
+  unit,
+  points,
+  view,
+  width,
+}: Omit<ChartProps, "onView"> & { readonly width: number }) {
+  const shown = wholeColumns(view, points.length);
+  const place = layout({ measure, points }, shown, width);
+  const visible = points.slice(shown.start, shown.end);
+  return (
+    <>
+      <Ticks layout={place} width={width} />
+      {visible.map((point, n) => (
+        <Column
+          key={point.name}
+          layout={place}
+          point={point}
+          i={shown.start + n}
+        />
+      ))}
+      <XLabels points={visible} unit={unit} slot={place.slot} />
+    </>
+  );
+}
+
+/** What a graph is of, for when it's not on the page. */
+export function graphTitle(measure: Measure, unit: TrendUnit): string {
+  return `${measure.longName ?? measure.name} by ${unit}`;
+}
+
+/** What the page says around the graphs. */
+function graphText(
+  measure: Measure,
+  unit: TrendUnit,
+  shown: readonly TrendPoint[],
+): GraphText {
+  const [first] = shown;
+  const last = shown.at(-1);
+  return {
+    title: graphTitle(measure, unit),
+    notes: [
+      ...(first && last
+        ? [
+            `${unit === "week" ? "Weeks of " : ""}${pointName(first)} to ${pointName(last)}`,
+          ]
+        : []),
+      ...(shown.some(({ days, isPartial }) => isPartial && days > 0)
+        ? [`Lighter columns only have data for part of the ${unit}.`]
+        : []),
+    ],
+  };
+}
+
+function SaveButtons({
+  text,
+  svg,
+}: {
+  readonly text: GraphText;
+  readonly svg: () => SVGSVGElement | null;
+}) {
+  const [problem, attempt] = useAttempt();
+  const name = `omny-${text.title.toLowerCase().replaceAll(" ", "-")}`;
+  const save = (type: "svg" | "png") =>
+    attempt(async () => {
+      const element = svg();
+      if (element) {
+        const file = graphFile(element, text);
+        const blob = type === "svg" ? svgBlob(file) : await pngBlob(file);
+        saveFile(blob, `${name}.${type}`);
+      }
+    });
+  return (
+    <>
+      <span class="save">
+        {(["svg", "png"] as const).map((type) => (
+          <button
+            key={type}
+            type="button"
+            aria-label={`Save ${text.title} as ${type.toUpperCase()}`}
+            onClick={() => void save(type)}
+          >
+            Save {type.toUpperCase()}
+          </button>
+        ))}
+      </span>
+      {problem !== "" && (
+        <span class="problem" role="alert">
+          {problem}
+        </span>
+      )}
+    </>
+  );
+}
+
 interface ChartProps {
   readonly measure: Measure;
   readonly unit: TrendUnit;
@@ -104,6 +311,7 @@ interface ChartProps {
  */
 export function Chart({ measure, unit, points, view, onView }: ChartProps) {
   const { ref, width } = useWidth();
+  const svg = useRef<SVGSVGElement>(null);
   const [active, setActive] = useState<number | null>(null);
   /** The only column that Tab goes to. The arrow keys go to the others. */
   const [tabStop, setTabStop] = useState(points.length - 1);
@@ -138,24 +346,12 @@ export function Chart({ measure, unit, points, view, onView }: ChartProps) {
     return () => document.removeEventListener("pointerdown", close);
   }, [active, ref]);
 
-  const values = points.map((point) =>
-    point.days === 0 ? null : measure.value(point),
-  );
-  const ticks = niceTicks(Math.max(0, ...values.map((value) => value ?? 0)));
-  const labels = tickLabels(ticks, measure.unit);
-  const top = ticks.at(-1) ?? 1;
   const count = points.length;
   const shown = wholeColumns(view, count);
   const isZoomed = !isFull(view, count);
   const canZoom = count > MIN_COLUMNS;
-  const plotWidth = Math.max(1, width - LEFT - RIGHT);
-  const slot = plotWidth / (shown.end - shown.start);
-  const columnWidth = Math.min(
-    MAX_COLUMN_WIDTH,
-    Math.max(1, slot - Math.min(2, slot / 3)),
-  );
-  const yOf = (value: number) => BASELINE - (value / top) * (BASELINE - TOP);
-  const middleOf = (i: number) => LEFT + (i - shown.start + 0.5) * slot;
+  const place = layout({ measure, points }, shown, width);
+  const { values, plotWidth, slot, yOf, middleOf } = place;
 
   const textOf = (point: TrendPoint) =>
     point.days === 0 ? "No data" : measure.text(point);
@@ -300,12 +496,19 @@ export function Chart({ measure, unit, points, view, onView }: ChartProps) {
   const activeCoverage = activePoint ? coverage(activePoint, unit) : "";
   return (
     <figure class="chart">
-      <figcaption>{measure.name}</figcaption>
+      <figcaption>
+        {measure.name}
+        <SaveButtons
+          text={graphText(measure, unit, points.slice(shown.start, shown.end))}
+          svg={() => svg.current}
+        />
+      </figcaption>
       <div class={isZoomed ? "plot zoomed" : "plot"} ref={ref}>
         {width > 0 && (
           <svg
+            ref={svg}
             width={width}
-            height={BASELINE + (hasMonths(slot, unit) ? 40 : 24)}
+            height={graphHeight(slot, unit)}
             role="group"
             aria-label={`${measure.name} by ${unit}. Use the arrow keys to move between them.`}
             onPointerMove={onPointerMove}
@@ -321,25 +524,9 @@ export function Chart({ measure, unit, points, view, onView }: ChartProps) {
             }}
             onKeyDown={onKeyDown}
           >
-            {ticks.map((tick, i) => (
-              <g key={tick} aria-hidden="true">
-                {tick > 0 && (
-                  <line
-                    class="grid"
-                    x1={LEFT}
-                    x2={width - RIGHT}
-                    y1={yOf(tick)}
-                    y2={yOf(tick)}
-                  />
-                )}
-                <text class="tick" x={LEFT - 8} y={yOf(tick)} dy="0.32em">
-                  {labels[i]}
-                </text>
-              </g>
-            ))}
+            <Ticks layout={place} width={width} />
             {points.slice(shown.start, shown.end).map((point, n) => {
               const i = shown.start + n;
-              const value = values[i] ?? 0;
               const x = LEFT + n * slot;
               return (
                 <g
@@ -370,26 +557,7 @@ export function Chart({ measure, unit, points, view, onView }: ChartProps) {
                     width={slot}
                     height={BASELINE}
                   />
-                  {value > 0 && (
-                    <path
-                      class={point.isPartial ? "partial" : "full"}
-                      d={columnPath(
-                        middleOf(i) - columnWidth / 2,
-                        // Never too short to see.
-                        Math.min(BASELINE - 1, yOf(value)),
-                        columnWidth,
-                      )}
-                    />
-                  )}
-                  {point.days > 0 && (
-                    <line
-                      class="baseline"
-                      x1={x}
-                      x2={x + slot}
-                      y1={BASELINE + 0.5}
-                      y2={BASELINE + 0.5}
-                    />
-                  )}
+                  <Column layout={place} point={point} i={i} />
                 </g>
               );
             })}

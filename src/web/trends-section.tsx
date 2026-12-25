@@ -242,6 +242,9 @@ export function TrendsSection(props: TrendsSectionProps) {
         <ZoomControls points={points} view={view} onView={changeView} />
       )}
       <div class="charts">{charts(true)}</div>
+      <p class="note">
+        A saved graph is what you see here, along with its dates and amounts.
+      </p>
       <details>
         <summary>More graphs</summary>
         <div class="charts">{charts(false)}</div>
