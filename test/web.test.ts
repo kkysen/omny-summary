@@ -591,6 +591,11 @@ test("the summary can be limited to some dates", async () => {
       "document.querySelector('[aria-label=Dates]').innerText",
     );
   expect(await dates()).toContain("Feb 12, 2024");
+  const fields = () =>
+    view.evaluate<string[]>(
+      "[...document.querySelectorAll('[type=date]')].map(({ value }) => value)",
+    );
+  expect(await fields()).toEqual(["2024-02-12", "2026-12-05"]);
   // A year that's still being typed.
   await choose(0, "0002-03-01");
   expect(await dates()).toContain("Feb 12, 2024");
@@ -606,6 +611,12 @@ test("the summary can be limited to some dates", async () => {
   await choose(1, "");
   await waitFor("location.hash === '#from=2026-03-01'");
   await clickButton("All dates");
+  await waitFor("location.hash === ''");
+  expect(await fields()).toEqual(["2024-02-12", "2026-12-05"]);
+  // The first date is the same as no limit.
+  await choose(0, "2026-03-01");
+  await waitFor("location.hash === '#from=2026-03-01'");
+  await choose(0, "2024-02-12");
   await waitFor("location.hash === ''");
   expect(await dates()).toContain("Feb 12, 2024");
 });

@@ -6,15 +6,19 @@ import { type ChangeAddress, parseRangeDate } from "./address.ts";
 interface DateFieldProps {
   readonly label: string;
   readonly value: LocalDate | null;
+  /** What it is without a value: the first or last date in the files. */
+  readonly edge: LocalDate | null;
   /** The dates that the files cover. */
   readonly limits: DateRange;
   readonly onChange: (date: LocalDate | null) => void;
 }
 
 /** While a date is only partly typed, nothing changes. */
-function DateField({ label, value, limits, onChange }: DateFieldProps) {
-  const [text, setText] = useState<string>(value ?? "");
-  useEffect(() => setText(value ?? ""), [value]);
+function DateField(props: DateFieldProps) {
+  const { label, value, edge, limits, onChange } = props;
+  const shown = value ?? edge ?? "";
+  const [text, setText] = useState<string>(shown);
+  useEffect(() => setText(shown), [shown]);
   return (
     <label class="field">
       <span>{label}</span>
@@ -28,12 +32,13 @@ function DateField({ label, value, limits, onChange }: DateFieldProps) {
           setText(typed);
           const date = parseRangeDate(typed);
           if (date !== null) {
-            onChange(date);
+            // Without a limit, it moves along with new files.
+            onChange(date === edge ? null : date);
           } else if (typed === "" && !currentTarget.validity.badInput) {
             onChange(null);
           }
         }}
-        onBlur={() => setText(value ?? "")}
+        onBlur={() => setText(shown)}
       />
     </label>
   );
@@ -56,12 +61,14 @@ export function DateRangeChoice(props: DateRangeChoiceProps) {
         <DateField
           label="From"
           value={range.from}
+          edge={limits.from}
           limits={limits}
           onChange={(from) => onChange({ range: { ...range, from } })}
         />
         <DateField
           label="To"
           value={range.to}
+          edge={limits.to}
           limits={limits}
           onChange={(to) => onChange({ range: { ...range, to } })}
         />
@@ -74,8 +81,8 @@ export function DateRangeChoice(props: DateRangeChoiceProps) {
         </button>
       </div>
       <p class="note">
-        Both days are counted. Leave either one empty for no limit. The dates
-        you choose are in this page's address.
+        Both days are counted. They start as the first and last ones in your
+        files. If you change them, they're in this page's address.
       </p>
     </section>
   );
