@@ -5,5 +5,7 @@
     "lib": ["ESNext", "WebWorker"],
     "types": []
   },
-  "include": ["."]
+  "include": ["."],
+  // Otherwise it would have the same ones as the root, which are what this is for.
+  "exclude": []
 }

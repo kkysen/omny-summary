@@ -14,7 +14,7 @@ const DELAY = 250;
 export function useAddress(): [Address, ChangeAddress] {
   const [address, setAddress] = useState(() => parseAddress(location.hash));
   const latest = useRef(address);
-  const timer = useRef<number>();
+  const timer = useRef<number>(undefined);
 
   useEffect(() => {
     const read = () => {
