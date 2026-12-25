@@ -197,6 +197,13 @@ test("downloads are listed until their files are added", async () => {
   await drop({ "b.zip": omnyZip({ from: until, to: from, rows: [] }) });
   await waitForText("Added, with no trips");
   await waitForText(`${before - 1} downloads left.`);
+
+  // Only the newest one overlaps, and its row says why.
+  const rows = await view.evaluate<string[]>(
+    "[...document.querySelectorAll('[aria-label=\"Your history\"] tbody tr')].map((row) => row.innerText)",
+  );
+  const why = rows.map((row) => row.includes("Overlaps your files by a week"));
+  expect(why).toEqual(rows.map((_, i) => i === 0));
 });
 
 test("fares and caps can be changed, and are in the address", async () => {

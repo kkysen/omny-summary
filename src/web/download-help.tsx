@@ -48,9 +48,7 @@ export function DownloadHelp({ exports, hasBadFiles }: DownloadHelpProps) {
     (part) => part.kind === "arrived" && part.trips === 0,
   );
 
-  const overlaps =
-    parts.some(({ kind }) => kind === "arrived") &&
-    parts.some((part) => part.kind === "missing" && !part.piece.fillsGap);
+  const hasArrived = parts.some(({ kind }) => kind === "arrived");
 
   function status(part: HistoryPart) {
     if (part.kind === "arrived") {
@@ -68,6 +66,12 @@ export function DownloadHelp({ exports, hasBadFiles }: DownloadHelpProps) {
         {link(part)}
         {opened.has(downloadUrl(part.piece)) && (
           <span class="waiting">Waiting for you to add its file</span>
+        )}
+        {hasArrived && !part.piece.fillsGap && (
+          <span class="waiting">
+            Overlaps your files by a week, in case OMNY added trips late. Trips
+            in both are only counted once.
+          </span>
         )}
       </>
     );
@@ -144,12 +148,6 @@ export function DownloadHelp({ exports, hasBadFiles }: DownloadHelpProps) {
             cells: [<Dates part={part} />, status(part)],
           }))}
         />
-        {overlaps && (
-          <p class="note">
-            The newest download starts a week before your files end, in case
-            OMNY added trips late. Trips in both are only counted once.
-          </p>
-        )}
         {hasEmpty && missing > 0 && (
           <p class="note">
             If a year has no trips because you weren't using OMNY yet, you can
