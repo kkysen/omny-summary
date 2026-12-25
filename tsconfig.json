@@ -27,6 +27,7 @@
     "src/sw/sw.ts",
     "src/web/*.tsx",
     "src/web/dropped.ts",
+    "src/web/drawing.ts",
     "src/web/image-file.ts",
     "src/web/storage.ts",
     "src/web/address-bar.ts"

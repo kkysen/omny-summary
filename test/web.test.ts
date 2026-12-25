@@ -505,6 +505,55 @@ test("a graph can be saved as it is", async () => {
   expect(png.size?.[0]).toBeGreaterThanOrEqual(1280);
 });
 
+test("everything else can be saved too", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Over time");
+  const saveAll = async () => {
+    await view.evaluate(
+      "document.querySelectorAll('details').forEach((details) => { details.open = true; })",
+    );
+    const labels = await view.evaluate<string[]>(
+      "[...document.querySelectorAll('.save button')].map((button) => button.getAttribute('aria-label')).filter((label) => label.endsWith('SVG'))",
+    );
+    const saved = new Map<string, string>();
+    for (const label of labels) {
+      const { text } = await savedBy(`${labeled(label)}.click()`);
+      const title = label.replace(/^Save | as SVG$/g, "");
+      expect(text).toContain(`>${title}</text>`);
+      expect(text).not.toMatch(/oklab|NaN|class=|>Remove<|>Change</);
+      saved.set(title, text);
+    }
+    expect(saved.size).toBe(labels.length);
+    return saved;
+  };
+  const summary = await saveAll();
+  for (const title of [
+    ...["Each Week", "Money", "Weekly Cap", "Each Week of the Cap"],
+    ...["When I Ride", "My Rides with Other Fares and Caps"],
+    ...["Trips by Mode", "Trips by Product Type", "Trips by Fare"],
+  ]) {
+    expect(summary.has(title)).toBe(true);
+  }
+  const count = (text: string | undefined, part: string) =>
+    (text ?? "").split(part).length - 1;
+  // An hour of each day, and the background.
+  expect(count(summary.get("When I Ride"), "<rect ")).toBeGreaterThan(24 * 7);
+  expect(summary.get("Money")).toMatch(/>\$[\d,]+\.\d\d<\/text>/);
+
+  await view.evaluate(
+    "[...document.querySelectorAll('nav a')].find((a) => a.textContent === 'Wrapped').click()",
+  );
+  await waitForText("Your 2026");
+  const wrapped = await saveAll();
+  expect([...wrapped.keys()].sort()).toEqual([
+    "My Rides in 2026",
+    "Rides in Each Week of 2026",
+    "When I Rode in 2026",
+  ]);
+  expect(count(wrapped.get("My Rides in 2026"), "<rect ")).toBeGreaterThan(365);
+}, 20_000);
+
 const IMAGE = "document.querySelector('.share .image')";
 
 function checkImage(name: string): Promise<unknown> {

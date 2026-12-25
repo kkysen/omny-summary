@@ -93,7 +93,7 @@ export function imageFacts(
 /** What the image covers. */
 export function imageDates(
   { periods }: Summary,
-  { dates }: ImageChoices,
+  { dates }: Pick<ImageChoices, "dates"> = { dates: true },
 ): string {
   const start = periods[0]?.start;
   const end = periods.at(-1)?.end;

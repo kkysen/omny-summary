@@ -26,6 +26,8 @@ import {
   formatMoney,
   formatRatio,
 } from "../display/format.ts";
+import { imageDates } from "../display/summary-image.ts";
+import { Savable } from "./save.tsx";
 import {
   type Address,
   type ChangeAddress,
@@ -256,70 +258,84 @@ export function FareCaps({ summary, address, onChange }: FareCapsProps) {
         What your {formatCount(rides.length)} subway and bus rides would have
         cost if one of these had been the rule the whole time.
       </p>
-      <ul class="options" aria-label="Fares and caps">
-        <Option
-          name={rideChange === 0 ? "What you paid" : "With the real fares"}
-          detail={`${realFareRange} a ride, with OMNY's cap at the time. You${rideChange === 0 ? "" : "'d have"} reached it ${times(real.weeksCapped)}.`}
-          cost={real.fare}
-        />
-        {results.map((result, i) => {
-          const name = fareCapDescription(result.cap);
-          const isOpen = open === i;
-          return (
-            <Option
-              key={i}
-              name={name}
-              detail={detailOf(result)}
-              cost={result.cappedFare}
-              difference={
-                <Difference
-                  amount={result.cappedFare - real.fare}
-                  than={rideChange === 0 ? "you paid" : "the real fares"}
-                />
-              }
-              buttons={
-                <>
-                  {(result.cap.cap !== null || result.cap.fare !== null) && (
+      <Savable
+        text={{
+          title: "My Rides with Other Fares and Caps",
+          notes: [
+            `Subway and bus rides, ${imageDates(summary)}`,
+            ...(rideChange === 0
+              ? []
+              : [
+                  `Estimated for ${Math.abs(rideChange)}% ${rideChange > 0 ? "more" : "fewer"} rides`,
+                ]),
+          ],
+        }}
+      >
+        <ul class="options" aria-label="Fares and caps">
+          <Option
+            name={rideChange === 0 ? "What you paid" : "With the real fares"}
+            detail={`${realFareRange} a ride, with OMNY's cap at the time. You${rideChange === 0 ? "" : "'d have"} reached it ${times(real.weeksCapped)}.`}
+            cost={real.fare}
+          />
+          {results.map((result, i) => {
+            const name = fareCapDescription(result.cap);
+            const isOpen = open === i;
+            return (
+              <Option
+                key={i}
+                name={name}
+                detail={detailOf(result)}
+                cost={result.cappedFare}
+                difference={
+                  <Difference
+                    amount={result.cappedFare - real.fare}
+                    than={rideChange === 0 ? "you paid" : "the real fares"}
+                  />
+                }
+                buttons={
+                  <>
+                    {(result.cap.cap !== null || result.cap.fare !== null) && (
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-label={`${isOpen ? "Done changing" : "Change"} ${name}`}
+                        onClick={() => setOpen(isOpen ? null : i)}
+                      >
+                        {isOpen ? "Done" : "Change"}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      aria-expanded={isOpen}
-                      aria-label={`${isOpen ? "Done changing" : "Change"} ${name}`}
-                      onClick={() => setOpen(isOpen ? null : i)}
+                      aria-label={`Remove ${name}`}
+                      onClick={() => {
+                        onChange({
+                          caps: caps.filter((_, other) => other !== i),
+                        });
+                        setOpen(null);
+                      }}
                     >
-                      {isOpen ? "Done" : "Change"}
+                      Remove
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${name}`}
-                    onClick={() => {
+                  </>
+                }
+              >
+                {isOpen && (
+                  <Editor
+                    cap={result.cap}
+                    onChange={(changed) =>
                       onChange({
-                        caps: caps.filter((_, other) => other !== i),
-                      });
-                      setOpen(null);
-                    }}
-                  >
-                    Remove
-                  </button>
-                </>
-              }
-            >
-              {isOpen && (
-                <Editor
-                  cap={result.cap}
-                  onChange={(changed) =>
-                    onChange({
-                      caps: caps.map((cap, other) =>
-                        other === i ? changed : cap,
-                      ),
-                    })
-                  }
-                />
-              )}
-            </Option>
-          );
-        })}
-      </ul>
+                        caps: caps.map((cap, other) =>
+                          other === i ? changed : cap,
+                        ),
+                      })
+                    }
+                  />
+                )}
+              </Option>
+            );
+          })}
+        </ul>
+      </Savable>
       {summary.halfFareRides > 0 && <p class="note">{HALF_FARE_NOTE}</p>}
       {results.some(({ cap }) => cap.isPass) && <p class="note">{PASS_NOTE}</p>}
 

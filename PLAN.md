@@ -102,10 +102,12 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
 - Wrapped only counts days that the exports cover, since the first trip,
   and says what's missing instead of showing low numbers.
   Its image to share has no money, exact dates, or times unless they're turned on.
-- Graphs and the whole summary can be saved as SVG and PNG images, made in the browser.
+- Graphs, tables, and the whole summary can be saved as SVG and PNG images, made in the browser.
   There's no link to share results, since that would mean uploading them or putting them in the address.
   - A saved image is a copy of what's shown, with only the attributes that it needs,
     so nothing that can't be seen, such as labels or columns out of view, is hidden in it.
+  - Tables, calendars, and other HTML are drawn from where the browser put each part (`src/web/drawing.ts`),
+    so there's no other version of them to keep the same.
   - The summary's image never has card or reference numbers, or single rides.
     Money, exact dates, hours, and half fares are on it unless they're turned off,
     and turning one off also leaves out what would show it.

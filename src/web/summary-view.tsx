@@ -23,12 +23,14 @@ import {
   formatPerRide,
   formatTime,
   modeName,
+  titleCase,
 } from "../display/format.ts";
+import { imageDates } from "../display/summary-image.ts";
 import type { ChangeAddress, Address } from "./address.ts";
 import { CopyMessage } from "./copy-message.tsx";
-import { HourHeatmap } from "./heatmap.tsx";
+import { HourHeatmap, HOURS_NOTE } from "./heatmap.tsx";
 import { FareCaps } from "./fare-caps.tsx";
-import { type Column, type Row, Table } from "./table.tsx";
+import { type Column, PARTIAL_NOTE, type Row, Table } from "./table.tsx";
 import { SummaryImage } from "./summary-image.tsx";
 import { TrendsSection, useGraphs } from "./trends-section.tsx";
 
@@ -116,10 +118,11 @@ function Overview({ summary }: SectionProps) {
 }
 
 function CountTable<T>({
+  summary,
   header,
   counts,
   format,
-}: {
+}: SectionProps & {
   readonly header: string;
   readonly counts: readonly Count<T>[];
   readonly format: (value: T) => string;
@@ -128,6 +131,10 @@ function CountTable<T>({
   return (
     <Table
       label={header}
+      image={{
+        title: titleCase(`Trips by ${header.toLowerCase()}`),
+        notes: [imageDates(summary)],
+      }}
       columns={[
         { header },
         { header: "Trips", align: "right" },
@@ -146,13 +153,24 @@ function Rides({ summary }: SectionProps) {
     <section>
       <h2>Rides</h2>
       <div class="tables">
-        <CountTable header="Mode" counts={summary.modes} format={modeName} />
         <CountTable
+          summary={summary}
+          header="Mode"
+          counts={summary.modes}
+          format={modeName}
+        />
+        <CountTable
+          summary={summary}
           header="Product type"
           counts={summary.productTypes}
           format={String}
         />
-        <CountTable header="Fare" counts={summary.fares} format={formatMoney} />
+        <CountTable
+          summary={summary}
+          header="Fare"
+          counts={summary.fares}
+          format={formatMoney}
+        />
       </div>
     </section>
   );
@@ -201,7 +219,13 @@ function RideTimes({ summary }: SectionProps) {
   return (
     <section>
       <h2>When you ride</h2>
-      <HourHeatmap counts={counts} />
+      <HourHeatmap
+        counts={counts}
+        image={{
+          title: "When I Ride",
+          notes: [imageDates(summary), HOURS_NOTE],
+        }}
+      />
       <p class="note">Subway and bus rides, without transfers.</p>
     </section>
   );
@@ -218,6 +242,7 @@ function ByCard({ summary }: SectionProps) {
       <h2>By card</h2>
       <Table
         label="Cards"
+        image={{ title: "Rides by Card", notes: [imageDates(summary)] }}
         columns={[
           { header: "Card" },
           { header: "Rides", align: "right" },
@@ -247,6 +272,7 @@ function Money({ summary }: SectionProps) {
       <h2>Money</h2>
       <Table
         label="Money"
+        image={{ title: "Money", notes: [imageDates(summary)] }}
         columns={[LABEL, NUMBER, NUMBER]}
         rows={[
           {
@@ -347,6 +373,13 @@ function CapWeeks({ summary }: SectionProps) {
       <p class="note">{CAP_WEEKS_NOTE}</p>
       <Table
         label="Each week of the cap"
+        image={{
+          title: "Each Week of the Cap",
+          notes: [
+            imageDates(summary),
+            ...(weeks.some(({ isPartial }) => isPartial) ? [PARTIAL_NOTE] : []),
+          ],
+        }}
         columns={[
           { header: "First ride" },
           ...(hasCards ? [{ header: "Card" }] : []),
@@ -374,7 +407,7 @@ function CapWeeks({ summary }: SectionProps) {
         }))}
       />
       {weeks.some(({ isPartial }) => isPartial) && (
-        <p class="note">* Only some of its days have data.</p>
+        <p class="note">{PARTIAL_NOTE}</p>
       )}
     </details>
   );
@@ -390,6 +423,7 @@ function WeeklyCap({ summary }: SectionProps) {
       <h2>Weekly cap</h2>
       <Table
         label="Weekly cap"
+        image={{ title: "Weekly Cap", notes: [imageDates(summary)] }}
         columns={[LABEL, NUMBER, LABEL]}
         rows={[
           { cells: ["Weeks capped", formatCount(summary.weeksCapped), ""] },

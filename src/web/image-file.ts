@@ -1,13 +1,11 @@
 import { useState } from "preact/hooks";
 
+import { canvasContext, create, drawElement, FONT } from "./drawing.ts";
 import logo from "./icon.svg" with { type: "text" };
 
 /** Where the images say that they're from. */
 export const SITE = "kkysen.github.io/omny-summary";
 export const AUTHOR = "by Khyber Sen";
-
-const NAMESPACE = "http://www.w3.org/2000/svg";
-const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 /** What the page's CSS sets, which has to be in the file itself. */
 const STYLES: Partial<Record<string, readonly string[]>> = {
@@ -105,20 +103,7 @@ export function svgFile(svg: SVGSVGElement): SvgFile {
   return serialize(standalone(svg), width, height);
 }
 
-function create<K extends keyof SVGElementTagNameMap>(
-  name: K,
-  attributes: Readonly<Record<string, string | number>>,
-  text = "",
-): SVGElementTagNameMap[K] {
-  const element = document.createElementNS(NAMESPACE, name);
-  for (const [name, value] of Object.entries(attributes)) {
-    element.setAttribute(name, String(value));
-  }
-  element.textContent = text;
-  return element;
-}
-
-export interface GraphText {
+export interface ImageText {
   readonly title: string;
   /** Each on its own line, under the title. */
   readonly notes: readonly string[];
@@ -139,21 +124,28 @@ function colorOf(name: string): string {
 }
 
 function textWidth(text: string, size: number, weight = 400): number {
-  const context = document.createElement("canvas").getContext("2d");
-  if (!context) {
-    return 0;
-  }
+  const context = canvasContext();
   context.font = `${weight} ${size}px ${FONT}`;
   return context.measureText(text).width;
 }
 
-/** One of the page's graphs, with what the page says around it. */
-export function graphFile(
-  svg: SVGSVGElement,
-  { title, notes }: GraphText,
-): SvgFile {
-  const width = svg.width.baseVal.value + 2 * MARGIN;
-  const inner = width - 2 * MARGIN;
+/** Enough for the text around a small table. */
+const MIN_WIDTH = 280;
+
+/** One of the page's graphs, as it is now. */
+export function graphFile(svg: SVGSVGElement, text: ImageText): SvgFile {
+  return framed(standalone(svg), text);
+}
+
+/** Any other part of the page, as it is now. */
+export function elementFile(element: Element, text: ImageText): SvgFile {
+  return framed(drawElement(element), text);
+}
+
+/** `content`, with what the page says around it. */
+function framed(content: SVGSVGElement, { title, notes }: ImageText): SvgFile {
+  const inner = Math.max(MIN_WIDTH, content.width.baseVal.value);
+  const width = inner + 2 * MARGIN;
   const dim = colorOf("text-dim");
   /** Text that's smaller if it wouldn't fit, such as on a phone. */
   const line = (
@@ -175,10 +167,9 @@ export function graphFile(
   const beside = { room: inner - LOGO - 8 };
 
   const top = MARGIN + Math.max(LOGO, 24 + notes.length * LINE) + 8;
-  const footer = top + svg.height.baseVal.value + LINE;
-  const graph = standalone(svg);
-  graph.setAttribute("x", String(MARGIN));
-  graph.setAttribute("y", String(top));
+  const footer = top + content.height.baseVal.value + LINE;
+  content.setAttribute("x", String(MARGIN));
+  content.setAttribute("y", String(top));
 
   const site = create(
     "tspan",
@@ -210,7 +201,7 @@ export function graphFile(
       width: LOGO,
       height: LOGO,
     }),
-    graph,
+    content,
     credit,
     ...(isNarrow ? [line(AUTHOR, footer + LINE)] : []),
   );
@@ -235,13 +226,18 @@ export function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 
 /** Wide enough to be sharp, even from a phone's narrow graph. */
 const MIN_PNG_WIDTH = 1280;
+/** Safari can't make bigger ones, which a long table could need. */
+const MAX_PNG_PIXELS = 16_000_000;
 
 export async function pngBlob({ text, width, height }: SvgFile): Promise<Blob> {
   const image = new Image();
   // The page's `Content-Security-Policy` allows `data:` images, but not `blob:` ones.
   image.src = `data:image/svg+xml,${encodeURIComponent(text)}`;
   await image.decode();
-  const scale = Math.max(2, MIN_PNG_WIDTH / width);
+  const scale = Math.min(
+    Math.max(2, MIN_PNG_WIDTH / width),
+    Math.sqrt(MAX_PNG_PIXELS / (width * height)),
+  );
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);

@@ -352,6 +352,15 @@ td.bar {
   margin-left: auto;
 }
 
+.savable {
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.savable > .save {
+  margin: 8px 0 0;
+}
+
 .save button {
   min-height: 28px;
   padding: 1px 10px;

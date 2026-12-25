@@ -27,7 +27,8 @@ import {
   wrappedTitle,
 } from "../display/wrapped-text.ts";
 import type { Address, ChangeAddress } from "./address.ts";
-import { HourHeatmap } from "./heatmap.tsx";
+import { HourHeatmap, HOURS_NOTE } from "./heatmap.tsx";
+import { Savable } from "./save.tsx";
 import { ShareImage } from "./share-image.tsx";
 import { Tile } from "./summary-view.tsx";
 import { Table } from "./table.tsx";
@@ -41,55 +42,68 @@ function dayText({ date, rides }: CalendarDay): string {
 }
 
 /** Each month as its own small calendar, which fits on any screen. */
-function Calendar({ calendar }: { readonly calendar: readonly CalendarDay[] }) {
+function Calendar({
+  calendar,
+  year,
+}: {
+  readonly calendar: readonly CalendarDay[];
+  readonly year: number;
+}) {
   const [active, setActive] = useState<LocalDate | null>(null);
   const max = Math.max(1, ...calendar.map(({ rides }) => rides ?? 0));
   const months = [...Map.groupBy(calendar, ({ date }) => date.slice(0, 7))];
   const activeDay = calendar.find(({ date }) => date === active);
   return (
     <>
-      <div
-        class="months"
-        // The table below has the same numbers in a form that can be read out.
-        aria-hidden="true"
-        onPointerLeave={(event) => {
-          if (event.pointerType === "mouse") {
-            setActive(null);
-          }
+      <Savable
+        text={{
+          title: `My Rides in ${year}`,
+          notes: ["Bluer days have more rides."],
         }}
       >
-        {months.map(([month, days]) => (
-          <div key={month}>
-            <div class="month-name">{MONTHS[Number(month.slice(5)) - 1]}</div>
-            <div class="month">
-              {days.map((day, i) => {
-                const share =
-                  day.rides === null || day.rides === 0
-                    ? 0
-                    : 0.12 + 0.88 * (day.rides / max);
-                return (
-                  <span
-                    key={day.date}
-                    class={[
-                      "cell",
-                      ...(day.rides === null ? ["none"] : []),
-                      ...(day.date === active ? ["active"] : []),
-                    ].join(" ")}
-                    style={{
-                      "--share": share,
-                      ...(i === 0
-                        ? { gridColumnStart: weekday(day.date) + 1 }
-                        : {}),
-                    }}
-                    onPointerEnter={() => setActive(day.date)}
-                    onPointerDown={() => setActive(day.date)}
-                  />
-                );
-              })}
+        <div
+          class="months"
+          // The table below has the same numbers in a form that can be read out.
+          aria-hidden="true"
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") {
+              setActive(null);
+            }
+          }}
+        >
+          {months.map(([month, days]) => (
+            <div key={month}>
+              <div class="month-name">{MONTHS[Number(month.slice(5)) - 1]}</div>
+              <div class="month">
+                {days.map((day, i) => {
+                  const share =
+                    day.rides === null || day.rides === 0
+                      ? 0
+                      : 0.12 + 0.88 * (day.rides / max);
+                  return (
+                    <span
+                      key={day.date}
+                      class={[
+                        "cell",
+                        ...(day.rides === null ? ["none"] : []),
+                        ...(day.date === active ? ["active"] : []),
+                      ].join(" ")}
+                      style={{
+                        "--share": share,
+                        ...(i === 0
+                          ? { gridColumnStart: weekday(day.date) + 1 }
+                          : {}),
+                      }}
+                      onPointerEnter={() => setActive(day.date)}
+                      onPointerDown={() => setActive(day.date)}
+                    />
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </Savable>
       <p class="heatmap-value" aria-hidden="true">
         {activeDay
           ? dayText(activeDay)
@@ -99,6 +113,7 @@ function Calendar({ calendar }: { readonly calendar: readonly CalendarDay[] }) {
         <summary>The rides in each week</summary>
         <Table
           label="Rides in each week"
+          image={{ title: `Rides in Each Week of ${year}`, notes: [] }}
           columns={[{ header: "Week of" }, { header: "Rides", align: "right" }]}
           rows={weekRows(calendar)}
         />
@@ -235,11 +250,14 @@ export function WrappedView({ exports, address, onChange }: WrappedViewProps) {
         )}
       <section>
         <h2>Every day</h2>
-        <Calendar calendar={wrapped.calendar} />
+        <Calendar calendar={wrapped.calendar} year={shown} />
       </section>
       <section>
         <h2>Your hours</h2>
-        <HourHeatmap counts={wrapped.hours} />
+        <HourHeatmap
+          counts={wrapped.hours}
+          image={{ title: `When I Rode in ${shown}`, notes: [HOURS_NOTE] }}
+        />
       </section>
       {others.map((other) => group(other))}
       <ShareImage wrapped={wrapped} />

@@ -3,14 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { TrendPoint, TrendUnit } from "../core/trends.ts";
 import { formatCount, MONTHS, titleCase } from "../display/format.ts";
 import { type Measure, pointName } from "../display/measures.ts";
-import {
-  type GraphText,
-  graphFile,
-  pngBlob,
-  saveFile,
-  svgBlob,
-  useAttempt,
-} from "./image-file.ts";
+import { graphFile, type ImageText } from "./image-file.ts";
+import { SaveButtons } from "./save.tsx";
 import { niceTicks, tickLabels } from "./scale.ts";
 import {
   isFull,
@@ -236,7 +230,7 @@ function graphText(
   measure: Measure,
   unit: TrendUnit,
   shown: readonly TrendPoint[],
-): GraphText {
+): ImageText {
   const [first] = shown;
   const last = shown.at(-1);
   return {
@@ -252,47 +246,6 @@ function graphText(
         : []),
     ],
   };
-}
-
-function SaveButtons({
-  text,
-  svg,
-}: {
-  readonly text: GraphText;
-  readonly svg: () => SVGSVGElement | null;
-}) {
-  const [problem, attempt] = useAttempt();
-  const name = `omny-${text.title.toLowerCase().replaceAll(" ", "-")}`;
-  const save = (type: "svg" | "png") =>
-    attempt(async () => {
-      const element = svg();
-      if (element) {
-        const file = graphFile(element, text);
-        const blob = type === "svg" ? svgBlob(file) : await pngBlob(file);
-        saveFile(blob, `${name}.${type}`);
-      }
-    });
-  return (
-    <>
-      <span class="save">
-        {(["svg", "png"] as const).map((type) => (
-          <button
-            key={type}
-            type="button"
-            aria-label={`Save ${text.title} as ${type.toUpperCase()}`}
-            onClick={() => void save(type)}
-          >
-            Save {type.toUpperCase()}
-          </button>
-        ))}
-      </span>
-      {problem !== "" && (
-        <span class="problem" role="alert">
-          {problem}
-        </span>
-      )}
-    </>
-  );
 }
 
 interface ChartProps {
@@ -353,6 +306,7 @@ export function Chart({ measure, unit, points, view, onView }: ChartProps) {
   const place = layout({ measure, points }, shown, width);
   const { values, plotWidth, slot, yOf, middleOf } = place;
 
+  const text = graphText(measure, unit, points.slice(shown.start, shown.end));
   const textOf = (point: TrendPoint) =>
     point.days === 0 ? "No data" : measure.text(point);
 
@@ -499,8 +453,8 @@ export function Chart({ measure, unit, points, view, onView }: ChartProps) {
       <figcaption>
         {measure.name}
         <SaveButtons
-          text={graphText(measure, unit, points.slice(shown.start, shown.end))}
-          svg={() => svg.current}
+          text={text}
+          draw={() => svg.current && graphFile(svg.current, text)}
         />
       </figcaption>
       <div class={isZoomed ? "plot zoomed" : "plot"} ref={ref}>

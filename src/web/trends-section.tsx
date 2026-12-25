@@ -3,7 +3,7 @@ import { useMemo, useState } from "preact/hooks";
 import type { Summary } from "../core/summary.ts";
 import { type TrendPoint, trends, type TrendUnit } from "../core/trends.ts";
 import { CAP_CALENDAR_NOTE } from "../display/cap-weeks.ts";
-import { formatCount, WEEKDAY_NAMES } from "../display/format.ts";
+import { formatCount, titleCase, WEEKDAY_NAMES } from "../display/format.ts";
 import {
   MEASURES,
   PAID,
@@ -16,7 +16,7 @@ import {
 } from "../display/measures.ts";
 import type { Address, ChangeAddress } from "./address.ts";
 import { Chart } from "./chart.tsx";
-import { Table } from "./table.tsx";
+import { PARTIAL_NOTE, Table } from "./table.tsx";
 import {
   fullView,
   isFull,
@@ -53,6 +53,10 @@ function TrendTable({
   return (
     <Table
       label={`Each ${unit}`}
+      image={{
+        title: titleCase(`Each ${unit}`),
+        notes: points.some(({ isPartial }) => isPartial) ? [PARTIAL_NOTE] : [],
+      }}
       columns={[
         { header: HEADERS[unit] },
         { header: "Days", align: "right" },
@@ -273,7 +277,7 @@ export function TrendsSection(props: TrendsSectionProps) {
         <summary>All the numbers</summary>
         <TrendTable unit={unit} points={points} />
         {points.some(({ isPartial }) => isPartial) && (
-          <p class="note">* Only some of its days have data.</p>
+          <p class="note">{PARTIAL_NOTE}</p>
         )}
       </details>
     </section>

@@ -113,6 +113,7 @@ const SMALL_WORDS: ReadonlySet<string> = new Set([
   "a",
   "and",
   "by",
+  "in",
   "of",
   "per",
   "the",
