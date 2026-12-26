@@ -504,6 +504,7 @@ details > summary {
 
   .choice label {
     padding: 6px 8px;
+    font-size: 0.875rem;
   }
 
   th,
