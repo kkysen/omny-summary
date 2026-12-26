@@ -1,3 +1,4 @@
+import type { RefObject } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
 import type { Summary } from "../core/summary.ts";
@@ -20,7 +21,7 @@ import {
   WEEKS_CAPPED,
 } from "../display/measures.ts";
 import type { Address, ChangeAddress } from "./address.ts";
-import { Chart } from "./chart.tsx";
+import { Chart, plotWidthOf, useWidth } from "./chart.tsx";
 import { DayStartChoice } from "./day-start.tsx";
 import { PARTIAL_DAY_NOTE, PARTIAL_NOTE, Table } from "./table.tsx";
 import {
@@ -102,12 +103,11 @@ function TrendTable({ unit, points, dayNote }: Omit<Graphs, "view">) {
 /** How much each press of a button zooms. */
 const ZOOM_STEP = 1.6;
 
-/** About 3 months, since years of days would be too narrow to see, mostly on a phone. */
-const FIRST_DAYS = 92;
-
-function firstView(count: number, unit: TrendUnit): View {
+/** Everything, except that each day has a pixel, so on a phone it's only the newest ones. */
+function firstView(count: number, unit: TrendUnit, width: number): View {
+  const days = Math.max(MIN_COLUMNS, plotWidthOf(width));
   return unit === "day"
-    ? { start: Math.max(0, count - FIRST_DAYS), end: count }
+    ? { start: Math.max(0, count - days), end: count }
     : fullView(count);
 }
 
@@ -115,13 +115,16 @@ function firstView(count: number, unit: TrendUnit): View {
 function useView(
   points: readonly TrendPoint[],
   unit: TrendUnit,
+  width: number,
 ): [View, (change: (view: View) => View) => void] {
   const [zoomed, setZoomed] = useState<{
     readonly points: readonly TrendPoint[];
     readonly view: View;
   } | null>(null);
   const viewOf = (state: typeof zoomed) =>
-    state?.points === points ? state.view : firstView(points.length, unit);
+    state?.points === points
+      ? state.view
+      : firstView(points.length, unit, width);
   return [
     viewOf(zoomed),
     (change) => setZoomed((state) => ({ points, view: change(viewOf(state)) })),
@@ -188,6 +191,8 @@ export interface Graphs {
 }
 
 interface GraphState extends Graphs {
+  /** For what the graphs are in, to know how wide they are. */
+  readonly ref: RefObject<HTMLDivElement | null>;
   readonly setUnit: (unit: TrendUnit) => void;
   readonly changeView: (change: (view: View) => View) => void;
 }
@@ -197,14 +202,15 @@ export function useGraphs(
   { weekStart, dayStart }: Address,
 ): GraphState {
   const [unit, setUnit] = useState<TrendUnit>("week");
+  const { ref, width } = useWidth();
   const points = useMemo(
     () => trends(summary, unit, weekStart, dayStart),
     [summary, unit, weekStart, dayStart],
   );
-  const [view, changeView] = useView(points, unit);
+  const [view, changeView] = useView(points, unit, width);
   const dayNote =
     unit === "day" && dayStart > 0 ? dayStartNote(dayStart) : null;
-  return { unit, setUnit, points, view, changeView, dayNote };
+  return { unit, setUnit, points, view, changeView, dayNote, ref };
 }
 
 interface TrendsSectionProps {
@@ -307,7 +313,9 @@ export function TrendsSection(props: TrendsSectionProps) {
       {points.length > MIN_COLUMNS && (
         <ZoomControls points={points} view={view} onView={changeView} />
       )}
-      <div class="charts">{charts(true)}</div>
+      <div class="charts" ref={graphs.ref}>
+        {charts(true)}
+      </div>
       <p class="note">
         A saved graph is what you see here, along with its dates and amounts.
       </p>

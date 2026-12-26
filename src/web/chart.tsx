@@ -23,6 +23,8 @@ const LEFT = 52;
 const RIGHT = 8;
 const MAX_COLUMN_WIDTH = 24;
 const CORNER = 4;
+/** Columns closer together than this go on whole pixels, since they'd blur otherwise. */
+const THIN_SLOT = 4;
 /** Enough for a label like `Jan`. */
 const MIN_MONTH_WIDTH = 28;
 /** Enough for a label like `28`. */
@@ -77,7 +79,8 @@ function coverage({ days, isPartial }: TrendPoint, unit: TrendUnit): string {
 
 /** A column with only its top corners rounded. */
 function columnPath(x: number, y: number, width: number): string {
-  const radius = Math.min(CORNER, width / 2, BASELINE - y);
+  // Rounding a thin one would only blur it.
+  const radius = width <= 2 ? 0 : Math.min(CORNER, width / 2, BASELINE - y);
   return [
     `M${x} ${BASELINE}V${y + radius}`,
     `q0 ${-radius} ${radius} ${-radius}`,
@@ -87,8 +90,29 @@ function columnPath(x: number, y: number, width: number): string {
   ].join("");
 }
 
+/** Where a column is from left to right, in the `slot` around its `middle`. */
+function columnPlace(
+  middle: number,
+  slot: number,
+): { readonly x: number; readonly width: number } {
+  const left = middle - slot / 2;
+  if (slot >= THIN_SLOT) {
+    const width = Math.min(MAX_COLUMN_WIDTH, slot - Math.min(2, slot / 3));
+    return { x: middle - width / 2, width };
+  }
+  const x = Math.round(left);
+  // Without room for a gap, the ones next to each other blend together.
+  const width = slot >= 2 ? Math.floor(slot) - 1 : Math.round(left + slot) - x;
+  return { x, width: Math.max(1, width) };
+}
+
+/** How much of a graph's `width` has columns. */
+export function plotWidthOf(width: number): number {
+  return Math.max(1, width - LEFT - RIGHT);
+}
+
 /** The width of an element in the page, which changes along with it. */
-function useWidth() {
+export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -115,7 +139,7 @@ function layout(
   );
   const ticks = niceTicks(Math.max(0, ...values.map((value) => value ?? 0)));
   const top = ticks.at(-1) ?? 1;
-  const plotWidth = Math.max(1, width - LEFT - RIGHT);
+  const plotWidth = plotWidthOf(width);
   const slot = plotWidth / (shown.end - shown.start);
   return {
     values,
@@ -174,17 +198,14 @@ function Column({
 }) {
   const value = values[i] ?? 0;
   const middle = middleOf(i);
-  const width = Math.min(
-    MAX_COLUMN_WIDTH,
-    Math.max(1, slot - Math.min(2, slot / 3)),
-  );
+  const { x, width } = columnPlace(middle, slot);
   return (
     <>
       {value > 0 && (
         <path
           class={point.isPartial ? "partial" : "full"}
           d={columnPath(
-            middle - width / 2,
+            x,
             // Never too short to see.
             Math.min(BASELINE - 1, yOf(value)),
             width,

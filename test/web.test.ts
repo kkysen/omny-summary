@@ -355,23 +355,32 @@ test("days can be graphed, starting with the newest ones", async () => {
   await clickButton("Try it with made-up data");
   await waitForText("Over time");
   await chooseUnit("By day");
-  await waitForText("Sep 05, 2026 to Dec 05, 2026. Drag a graph to move.");
+  await waitForText("to Dec 05, 2026. Drag a graph to move.");
   const main = () =>
     view.evaluate<string[]>(
       "[...document.querySelector('.chart').querySelectorAll('.column')].map((column) => column.getAttribute('aria-label'))",
     );
   const days = await main();
-  expect(days).toHaveLength(92);
-  expect(days[0]).toStartWith("Sep 05, 2026, ");
+  // Each has a pixel, beside the axis.
+  const width = await view.evaluate<number>(
+    "document.querySelector('.chart svg').width.baseVal.value",
+  );
+  expect(days).toHaveLength(width - 60);
+  const paths = await view.evaluate<string[]>(
+    "[...document.querySelector('.chart').querySelectorAll('.column path')].map((path) => path.getAttribute('d'))",
+  );
+  for (const path of paths) {
+    expect(path).toMatch(/^M\d+ 160V/);
+  }
   expect(days.at(-1)).toStartWith("Dec 05, 2026, ");
   const labels = () =>
     view.evaluate<string[]>(
       "[...document.querySelector('.chart').querySelectorAll('.label')].map((label) => label.textContent)",
     );
-  expect(await labels()).toEqual(["Sep", "Oct", "Nov", "Dec", "2026"]);
+  expect((await labels()).slice(-3)).toEqual(["2024", "2025", "2026"]);
 
   // Once there's room, each day has its number.
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 8; i++) {
     await clickButton("+");
   }
   await waitFor(
