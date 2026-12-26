@@ -100,6 +100,53 @@ test("each day, with ones missing data in between", async () => {
   ]);
 });
 
+test("days can start at another hour", async () => {
+  const summary = summarize([
+    await readCsv([
+      { time: "2025-03-01 03:59:59", fare: 290 },
+      { time: "2025-03-01 04:00:00", fare: 290 },
+      { time: "2025-03-02 01:00:00", fare: 290 },
+      { time: "2025-03-03 08:00:00", fare: 290 },
+    ]),
+    // Nothing is known about the night before.
+    await readCsv([{ time: "2025-03-06 08:00:00", fare: 290 }]),
+  ]);
+  expect(
+    trends(summary, "day", 0, 4).map(({ name, rides, days, isPartial }) => [
+      name,
+      rides,
+      days,
+      isPartial,
+    ]),
+  ).toEqual([
+    ["2025-02-28", 1, 1, true],
+    ["2025-03-01", 2, 1, false],
+    ["2025-03-02", 0, 1, false],
+    ["2025-03-03", 1, 1, true],
+    ["2025-03-04", 0, 0, true],
+    ["2025-03-05", 0, 0, true],
+    ["2025-03-06", 1, 1, true],
+  ]);
+  // Only days do.
+  expect(trends(summary, "month", 0, 4)).toEqual(trends(summary, "month"));
+});
+
+test("the cap is reached on the day that the ride is in", async () => {
+  const fares = [...Array.from({ length: 11 }, () => 290), 210];
+  const summary = summarize([
+    await readCsv(
+      fares.map((fare, i) => ({
+        time: i === 11 ? "2025-05-02 01:00:00" : `2025-05-01 ${10 + i}:00:00`,
+        fare,
+      })),
+    ),
+  ]);
+  const capped = (dayStart: number) =>
+    trends(summary, "day", 0, dayStart).map(({ weeksCapped }) => weeksCapped);
+  expect(capped(0)).toEqual([0, 1]);
+  expect(capped(4)).toEqual([1, 0]);
+});
+
 test("weeks can start on any day", async () => {
   const summary = summarize([
     await readCsv([

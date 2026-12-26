@@ -214,12 +214,13 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
   // Weeks and days show when someone was away.
   const isTooExact =
     !choices.dates && (graphs.unit === "week" || graphs.unit === "day");
-  const { unit, points, view } = !isTooExact
+  const { unit, points, view, dayNote } = !isTooExact
     ? graphs
     : {
         unit: "month" as const,
         points: months,
         view: fullView(months.length),
+        dayNote: null,
       };
   const facts = imageFacts(summary, choices);
   const dates = imageDates(summary, choices);
@@ -239,6 +240,13 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
       .slice(start, end)
       .some(({ days, isPartial }) => isPartial && days > 0);
 
+  const notes = [
+    ...(hasPartial
+      ? [`Lighter columns only have data for part of the ${unit}.`]
+      : []),
+    ...(shown.length > 0 && dayNote !== null ? [dayNote] : []),
+  ];
+
   let height = MARGIN;
   /** The top of the next part, which is `size` high. */
   const place = (size: number): number => {
@@ -246,7 +254,7 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
     height += size + GAP;
     return top;
   };
-  const headerY = place(hasPartial ? 62 : 44);
+  const headerY = place(44 + notes.length * 18);
   const factsY = place(
     Math.ceil(facts.length / FACTS_IN_ROW) * FACT_HEIGHT - 16,
   );
@@ -303,11 +311,11 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
           <text x={MARGIN} y={headerY + 42}>
             {dates}
           </text>
-          {hasPartial && (
-            <text x={MARGIN} y={headerY + 60}>
-              Lighter columns only have data for part of the {unit}.
+          {notes.map((note, i) => (
+            <text key={note} x={MARGIN} y={headerY + 60 + i * 18}>
+              {note}
             </text>
-          )}
+          ))}
           <image
             href={icon}
             x={WIDTH - MARGIN - LOGO}

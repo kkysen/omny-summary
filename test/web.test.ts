@@ -388,6 +388,20 @@ test("days can be graphed, starting with the newest ones", async () => {
   await waitForText("Or pinch a graph");
   expect((await main()).length).toBeGreaterThan(1000);
 
+  // Wrapped uses the same hour.
+  await view.evaluate(`(() => {
+    const hour = document.querySelector(".hour-choice");
+    hour.value = "4";
+    hour.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await waitFor("location.hash === '#day=4'");
+  expect((await main()).at(-1)).toEndWith(", Only part of the day");
+  const { text } = await savedBy(
+    `${labeled("Save Rides by Day as SVG")}.click()`,
+  );
+  expect(text).toContain(">A day starts at 4 AM, so earlier rides");
+  await waitFor(`${IMAGE}.textContent.includes("A day starts at 4 AM")`);
+
   // Without exact dates, days can't be on the image either.
   await waitFor(`${IMAGE}.textContent.includes("Rides by Day")`);
   await checkImage("Exact dates");

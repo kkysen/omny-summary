@@ -1,8 +1,20 @@
 import type { Trip } from "./export.ts";
-import { dateOf, type LocalTime, weekday } from "./time.ts";
+import {
+  addDays,
+  dateOf,
+  type LocalDate,
+  type LocalTime,
+  weekday,
+} from "./time.ts";
 
 export function hourOf(time: LocalTime): number {
   return Number(time.slice(11, 13));
+}
+
+/** The day that `time` is in, where a day starts at the hour `dayStart`, so before that is the day before. */
+export function dayOf(time: LocalTime, dayStart: number): LocalDate {
+  const date = dateOf(time);
+  return hourOf(time) < dayStart ? addDays(date, -1) : date;
 }
 
 /** How many of `trips` are in each hour of each weekday, starting with Monday. */

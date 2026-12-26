@@ -13,7 +13,6 @@ import {
 import {
   formatCount,
   formatDate,
-  formatHour,
   formatPercent,
   MONTHS,
   WEEKDAYS,
@@ -27,6 +26,7 @@ import {
   wrappedTitle,
 } from "../display/wrapped-text.ts";
 import type { Address, ChangeAddress } from "./address.ts";
+import { DayStartChoice } from "./day-start.tsx";
 import { HourHeatmap, HOURS_NOTE } from "./heatmap.tsx";
 import { Savable } from "./save.tsx";
 import { ShareImage } from "./share-image.tsx";
@@ -233,19 +233,7 @@ export function WrappedView({ exports, address, onChange }: WrappedViewProps) {
           first,
           <label>
             For the busiest day and week, a day starts at{" "}
-            <select
-              class="hour-choice"
-              value={dayStart}
-              onChange={({ currentTarget }) =>
-                onChange({ dayStart: Number(currentTarget.value) })
-              }
-            >
-              {Array.from({ length: 24 }, (_, hour) => (
-                <option key={hour} value={hour}>
-                  {hour === 0 ? "midnight" : formatHour(hour)}
-                </option>
-              ))}
-            </select>
+            <DayStartChoice address={address} onChange={onChange} />
           </label>,
         )}
       <section>

@@ -3,7 +3,12 @@ import { useMemo, useState } from "preact/hooks";
 import type { Summary } from "../core/summary.ts";
 import { type TrendPoint, trends, type TrendUnit } from "../core/trends.ts";
 import { CAP_CALENDAR_NOTE } from "../display/cap-weeks.ts";
-import { formatCount, titleCase, WEEKDAY_NAMES } from "../display/format.ts";
+import {
+  dayStartNote,
+  formatCount,
+  titleCase,
+  WEEKDAY_NAMES,
+} from "../display/format.ts";
 import {
   measuresFor,
   PAID,
@@ -16,7 +21,8 @@ import {
 } from "../display/measures.ts";
 import type { Address, ChangeAddress } from "./address.ts";
 import { Chart } from "./chart.tsx";
-import { PARTIAL_NOTE, Table } from "./table.tsx";
+import { DayStartChoice } from "./day-start.tsx";
+import { PARTIAL_DAY_NOTE, PARTIAL_NOTE, Table } from "./table.tsx";
 import {
   fullView,
   isFull,
@@ -40,16 +46,13 @@ const HEADERS = {
   day: "Day",
 } as const;
 
-function TrendTable({
-  unit,
-  points,
-}: {
-  readonly unit: TrendUnit;
-  readonly points: readonly TrendPoint[];
-}) {
+function TrendTable({ unit, points, dayNote }: Omit<Graphs, "view">) {
   const isByDay = unit === "day";
-  // A day either has data or doesn't, which the dashes show.
-  const isStarred = ({ isPartial }: TrendPoint) => isPartial && !isByDay;
+  // The dashes already show the days without any data.
+  const isStarred = ({ days, isPartial }: TrendPoint) =>
+    isPartial && (days > 0 || !isByDay);
+  const partialNote = isByDay ? PARTIAL_DAY_NOTE : PARTIAL_NOTE;
+  const hasStar = points.some(isStarred);
   // The bars show what's paid, so it's last, next to them.
   const measures = [
     RIDES,
@@ -62,29 +65,37 @@ function TrendTable({
     PAID,
   ];
   return (
-    <Table
-      label={`Each ${unit}`}
-      image={{
-        title: titleCase(`Each ${unit}`),
-        notes: points.some(isStarred) ? [PARTIAL_NOTE] : [],
-      }}
-      columns={[
-        { header: HEADERS[unit] },
-        ...(isByDay ? [] : [{ header: "Days", align: "right" as const }]),
-        ...measures.map(({ name }) => ({
-          header: name,
-          align: "right" as const,
-        })),
-      ]}
-      rows={points.map((point) => ({
-        cells: [
-          `${pointName(point)}${isStarred(point) ? "*" : ""}`,
-          ...(isByDay ? [] : [formatCount(point.days)]),
-          ...measures.map(({ text }) => (point.days === 0 ? "–" : text(point))),
-        ],
-        bar: point.totalFare,
-      }))}
-    />
+    <>
+      <Table
+        label={`Each ${unit}`}
+        image={{
+          title: titleCase(`Each ${unit}`),
+          notes: [
+            ...(hasStar ? [partialNote] : []),
+            ...(dayNote === null ? [] : [dayNote]),
+          ],
+        }}
+        columns={[
+          { header: HEADERS[unit] },
+          ...(isByDay ? [] : [{ header: "Days", align: "right" as const }]),
+          ...measures.map(({ name }) => ({
+            header: name,
+            align: "right" as const,
+          })),
+        ]}
+        rows={points.map((point) => ({
+          cells: [
+            `${pointName(point)}${isStarred(point) ? "*" : ""}`,
+            ...(isByDay ? [] : [formatCount(point.days)]),
+            ...measures.map(({ text }) =>
+              point.days === 0 ? "–" : text(point),
+            ),
+          ],
+          bar: point.totalFare,
+        }))}
+      />
+      {hasStar && <p class="note">{partialNote}</p>}
+    </>
   );
 }
 
@@ -172,6 +183,8 @@ export interface Graphs {
   readonly unit: TrendUnit;
   readonly points: readonly TrendPoint[];
   readonly view: View;
+  /** When a day starts, if they're by day and it isn't midnight. */
+  readonly dayNote: string | null;
 }
 
 interface GraphState extends Graphs {
@@ -181,15 +194,17 @@ interface GraphState extends Graphs {
 
 export function useGraphs(
   summary: Summary,
-  { weekStart }: Address,
+  { weekStart, dayStart }: Address,
 ): GraphState {
   const [unit, setUnit] = useState<TrendUnit>("week");
   const points = useMemo(
-    () => trends(summary, unit, weekStart),
-    [summary, unit, weekStart],
+    () => trends(summary, unit, weekStart, dayStart),
+    [summary, unit, weekStart, dayStart],
   );
   const [view, changeView] = useView(points, unit);
-  return { unit, setUnit, points, view, changeView };
+  const dayNote =
+    unit === "day" && dayStart > 0 ? dayStartNote(dayStart) : null;
+  return { unit, setUnit, points, view, changeView, dayNote };
 }
 
 interface TrendsSectionProps {
@@ -200,7 +215,7 @@ interface TrendsSectionProps {
 
 export function TrendsSection(props: TrendsSectionProps) {
   const { graphs, address, onChange } = props;
-  const { unit, setUnit, points, view, changeView } = graphs;
+  const { unit, setUnit, points, view, changeView, dayNote } = graphs;
   const { weekStart } = address;
   const hasPartial = points.some(
     ({ days, isPartial }) => isPartial && days > 0,
@@ -217,6 +232,7 @@ export function TrendsSection(props: TrendsSectionProps) {
           unit={unit}
           points={points}
           view={view}
+          dayNote={dayNote}
           onView={changeView}
         />
       ));
@@ -240,6 +256,14 @@ export function TrendsSection(props: TrendsSectionProps) {
           ))}
         </fieldset>
       </div>
+      {unit === "day" && (
+        <p>
+          <label>
+            A day starts at{" "}
+            <DayStartChoice address={address} onChange={onChange} />
+          </label>
+        </p>
+      )}
       {unit === "week" && (
         <p>
           <label>
@@ -293,10 +317,7 @@ export function TrendsSection(props: TrendsSectionProps) {
       </details>
       <details>
         <summary>All the numbers</summary>
-        <TrendTable unit={unit} points={points} />
-        {unit !== "day" && points.some(({ isPartial }) => isPartial) && (
-          <p class="note">{PARTIAL_NOTE}</p>
-        )}
+        <TrendTable unit={unit} points={points} dayNote={dayNote} />
       </details>
     </section>
   );

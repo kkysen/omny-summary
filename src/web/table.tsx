@@ -17,6 +17,7 @@ export interface Row {
 
 /** For the rows with a `*`. */
 export const PARTIAL_NOTE = "* Only some of its days have data.";
+export const PARTIAL_DAY_NOTE = "* Only part of it has data.";
 
 interface TableProps {
   /** What it's about, for screen readers. */

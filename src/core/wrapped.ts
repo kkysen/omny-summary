@@ -2,7 +2,7 @@ import { combineTrips, mergePeriods } from "./combine.ts";
 import { exportPeriod } from "./download.ts";
 import type { Export, Trip } from "./export.ts";
 import { type Cents, sum } from "./money.ts";
-import { countByHour, hourOf } from "./ride-times.ts";
+import { countByHour, dayOf, hourOf } from "./ride-times.ts";
 import { NoTripsError, summarize, type Summary } from "./summary.ts";
 import {
   addDays,
@@ -270,7 +270,7 @@ export function wrap(
   const ridesOn = (date: LocalDate) => ridesByDate.get(date)?.length ?? 0;
   // Not only this year's, since the last day can end in the next one.
   const ridesByDay = Map.groupBy(summary.allRides, ({ time }) =>
-    hourOf(time) < dayStart ? addDays(dateOf(time), -1) : dateOf(time),
+    dayOf(time, dayStart),
   );
   const ridesOnDay = (date: LocalDate) => ridesByDay.get(date)?.length ?? 0;
   const ridingDays = dates.filter((date) => ridesOnDay(date) > 0);

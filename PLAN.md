@@ -118,6 +118,8 @@ OMNY doesn't always follow the 7-day rule, which is what the weekly cap check is
   It's never in the website's address, since it's from the files.
 - Wrapped's busiest week is any 7 days in a row.
   Its busiest day and week can start at another hour, such as 4 AM, but nothing else in it does.
+- The graphs of each day use the same hour as Wrapped's busiest day.
+  Weeks, months, and years still start at midnight, so they match OMNY's.
 - Card numbers are never shown whole, and `--json` leaves them out, so the results are safer to share.
 - A cap or pass has a text form, such as `$35/7 days at $3.00`,
   which the website's address uses, and a form to show, such as `$3 fare, $35/7 days`.

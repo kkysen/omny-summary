@@ -21,7 +21,7 @@ export interface Address {
   readonly range: DateRange;
   /** The year on the Wrapped page, or `null` for the default. */
   readonly year: number | null;
-  /** The hour that a day starts at for the busiest one. */
+  /** The hour that a day starts at, for the busiest one and the graphs of each day. */
   readonly dayStart: number;
   /** The day that weeks start on in the graphs. */
   readonly weekStart: WeekStart;

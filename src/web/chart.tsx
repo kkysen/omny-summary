@@ -66,7 +66,9 @@ function coverage({ days, isPartial }: TrendPoint, unit: TrendUnit): string {
   }
   const length = `${formatCount(days)} ${days === 1 ? "day" : "days"}`;
   if (isPartial) {
-    return `Only ${length} of the ${unit}`;
+    return unit === "day"
+      ? "Only part of the day"
+      : `Only ${length} of the ${unit}`;
   }
   return unit === "week" && days < 7
     ? `Only ${length}, between OMNY's weeks`
@@ -212,7 +214,7 @@ export function Plot({
   points,
   view,
   width,
-}: Omit<ChartProps, "onView"> & { readonly width: number }) {
+}: Omit<ChartProps, "onView" | "dayNote"> & { readonly width: number }) {
   const shown = wholeColumns(view, points.length);
   const place = layout({ measure, points }, shown, width);
   const visible = points.slice(shown.start, shown.end);
@@ -242,6 +244,7 @@ function graphText(
   measure: Measure,
   unit: TrendUnit,
   shown: readonly TrendPoint[],
+  dayNote: string | null,
 ): ImageText {
   const [first] = shown;
   const last = shown.at(-1);
@@ -256,6 +259,7 @@ function graphText(
       ...(shown.some(({ days, isPartial }) => isPartial && days > 0)
         ? [`Lighter columns only have data for part of the ${unit}.`]
         : []),
+      ...(dayNote === null ? [] : [dayNote]),
     ],
   };
 }
@@ -266,6 +270,8 @@ interface ChartProps {
   readonly points: readonly TrendPoint[];
   /** The columns to show. */
   readonly view: View;
+  /** When a day starts, if it isn't midnight, for an image of it. */
+  readonly dayNote: string | null;
   readonly onView: (change: (view: View) => View) => void;
 }
 
@@ -274,7 +280,8 @@ interface ChartProps {
  * Pointing at one, tapping it, or moving to it with the arrow keys shows its exact number.
  * Pinching, or scrolling with Ctrl held, zooms in, and then dragging moves it.
  */
-export function Chart({ measure, unit, points, view, onView }: ChartProps) {
+export function Chart(props: ChartProps) {
+  const { measure, unit, points, view, dayNote, onView } = props;
   const { ref, width } = useWidth();
   const svg = useRef<SVGSVGElement>(null);
   const [active, setActive] = useState<number | null>(null);
@@ -318,7 +325,12 @@ export function Chart({ measure, unit, points, view, onView }: ChartProps) {
   const place = layout({ measure, points }, shown, width);
   const { values, plotWidth, slot, yOf, middleOf } = place;
 
-  const text = graphText(measure, unit, points.slice(shown.start, shown.end));
+  const text = graphText(
+    measure,
+    unit,
+    points.slice(shown.start, shown.end),
+    dayNote,
+  );
   const textOf = (point: TrendPoint) =>
     point.days === 0 ? "No data" : measure.text(point);
 

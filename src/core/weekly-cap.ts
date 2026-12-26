@@ -74,8 +74,8 @@ export function byCard<T extends Trip>(rides: readonly T[]): T[][] {
  * There can be more than one partial fare in a run,
  * as when the cap rose from $34 to $35 in the middle of a week.
  */
-export function capReachedDates(rides: readonly Trip[]): LocalDate[] {
-  const dates: LocalDate[] = [];
+export function capReachedRides(rides: readonly Trip[]): Trip[] {
+  const reached: Trip[] = [];
   for (const cardRides of byCard(rides)) {
     let runStart: LocalDate | null = null;
     for (const ride of cardRides) {
@@ -84,11 +84,16 @@ export function capReachedDates(rides: readonly Trip[]): LocalDate[] {
         runStart = null;
       } else if (runStart === null || daysBetween(runStart, date) >= 7) {
         runStart = date;
-        dates.push(date);
+        reached.push(ride);
       }
     }
   }
-  return dates;
+  return reached;
+}
+
+/** The dates of `capReachedRides`. */
+export function capReachedDates(rides: readonly Trip[]): LocalDate[] {
+  return capReachedRides(rides).map(({ time }) => dateOf(time));
 }
 
 /**

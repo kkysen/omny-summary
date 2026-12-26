@@ -1,15 +1,17 @@
 import { capCalendar, datesIn } from "./cap-calendar.ts";
 import type { Trip } from "./export.ts";
 import { type Cents, sum } from "./money.ts";
+import { dayOf } from "./ride-times.ts";
 import { isTransfer, type Summary, uncappedFareOf } from "./summary.ts";
 import {
   addDays,
   dateOf,
   type LocalDate,
+  type LocalTime,
   type Period,
   startOfWeek,
 } from "./time.ts";
-import { capReachedDates } from "./weekly-cap.ts";
+import { capReachedRides } from "./weekly-cap.ts";
 
 export type TrendUnit = "year" | "month" | "week" | "day";
 
@@ -40,7 +42,11 @@ export interface TrendPoint {
 }
 
 /** The name of the point that `date` is in. */
-function pointOf(date: LocalDate, unit: TrendUnit, weekStart: number): string {
+function pointOf(
+  date: LocalDate,
+  unit: Exclude<TrendUnit, "day">,
+  weekStart: number,
+): string {
   switch (unit) {
     case "year":
       return date.slice(0, 4);
@@ -48,8 +54,6 @@ function pointOf(date: LocalDate, unit: TrendUnit, weekStart: number): string {
       return date.slice(0, 7);
     case "week":
       return startOfWeek(date, weekStart);
-    case "day":
-      return date;
   }
 }
 
@@ -90,18 +94,55 @@ function allDates(
 }
 
 interface Calendar {
-  /** The dates in every point, in order. */
-  readonly dates: readonly LocalDate[];
-  readonly nameOf: (date: LocalDate) => string;
+  /** In order. */
+  readonly spans: readonly Pick<TrendPoint, "name" | "days" | "isPartial">[];
+  /** The name of the point that `time` is in. */
+  readonly nameOf: (time: LocalTime) => string;
 }
 
-function calendar(
-  periods: readonly Period[],
-  unit: TrendUnit,
-  weekStart: number,
+/** Points that are each made of whole dates, from midnight. */
+function dateCalendar(
+  dates: readonly LocalDate[],
+  covered: ReadonlySet<LocalDate>,
+  nameOf: (date: LocalDate) => string,
 ): Calendar {
-  const nameOf = (date: LocalDate) => pointOf(date, unit, weekStart);
-  return { dates: allDates(periods, nameOf), nameOf };
+  return {
+    spans: [...Map.groupBy(dates, nameOf)].map(([name, dates]) => {
+      const days = dates.filter((date) => covered.has(date)).length;
+      return { name, days, isPartial: days < dates.length };
+    }),
+    nameOf: (time) => nameOf(dateOf(time)),
+  };
+}
+
+/**
+ * Each day, which starts at the hour `dayStart` and ends at the same one on the next date.
+ * One with data for only one of those dates is partial,
+ * but if that's only its end, it needs a trip to count at all.
+ */
+function dayCalendar(
+  { trips }: Summary,
+  covered: ReadonlySet<LocalDate>,
+  dayStart: number,
+): Calendar {
+  const nameOf = (time: LocalTime) => dayOf(time, dayStart);
+  const withData = new Set([
+    ...trips.map(({ time }) => nameOf(time)),
+    ...covered,
+  ]);
+  const sorted = [...withData].sort();
+  const [start] = sorted;
+  const end = sorted.at(-1);
+  const dates = start && end ? datesIn({ start, end }) : [];
+  return {
+    spans: dates.map((date) => ({
+      name: date,
+      days: withData.has(date) ? 1 : 0,
+      isPartial:
+        !covered.has(date) || (dayStart > 0 && !covered.has(addDays(date, 1))),
+    })),
+    nameOf,
+  };
 }
 
 function capWeekCalendar(
@@ -114,44 +155,60 @@ function capWeekCalendar(
       names.set(date, span.start);
     }
   }
-  return {
-    dates: [...names.keys()],
+  return dateCalendar(
+    [...names.keys()],
+    covered,
     // The dates that aren't in any have nothing to count.
-    nameOf: (date) => names.get(date) ?? "",
-  };
+    (date) => names.get(date) ?? "",
+  );
+}
+
+function calendar(
+  summary: Summary,
+  unit: TrendUnit,
+  weekStart: WeekStart,
+  dayStart: number,
+): Calendar {
+  const covered = coveredDates(summary.periods);
+  if (unit === "day") {
+    return dayCalendar(summary, covered, dayStart);
+  }
+  if (unit === "week" && weekStart === "cap") {
+    return capWeekCalendar(summary, covered);
+  }
+  const nameOf = (date: LocalDate) =>
+    pointOf(date, unit, weekStart === "cap" ? 0 : weekStart);
+  return dateCalendar(allDates(summary.periods, nameOf), covered, nameOf);
 }
 
 /**
  * Oldest first, including the ones in between that have no data.
  * With `cap`, some weeks are shorter, since they're between the ones that OMNY counted.
+ * `dayStart` is the hour that each day starts at, only for days, so the others are the same as OMNY's.
  */
 export function trends(
   summary: Summary,
   unit: TrendUnit,
   weekStart: WeekStart = 0,
+  dayStart = 0,
 ): TrendPoint[] {
-  const covered = coveredDates(summary.periods);
-  const { dates, nameOf } =
-    unit === "week" && weekStart === "cap"
-      ? capWeekCalendar(summary, covered)
-      : calendar(summary.periods, unit, weekStart === "cap" ? 0 : weekStart);
+  const { spans, nameOf } = calendar(summary, unit, weekStart, dayStart);
   const group = (trips: readonly Trip[]) =>
-    Map.groupBy(trips, ({ time }) => nameOf(dateOf(time)));
+    Map.groupBy(trips, ({ time }) => nameOf(time));
   const tripsByName = group(summary.trips);
   const ridesByName = group(summary.rides);
-  const capped = Map.groupBy(capReachedDates(summary.rides), nameOf);
+  const capped = group(capReachedRides(summary.rides));
 
-  return [...Map.groupBy(dates, nameOf)].map(([name, dates]) => {
+  return spans.map(({ name, days, isPartial }) => {
     const trips = tripsByName.get(name) ?? [];
     const rides = ridesByName.get(name) ?? [];
-    const days = dates.filter((date) => covered.has(date)).length;
     const rideFare = sum(rides.map((ride) => ride.fare));
     const countMode = (mode: string) =>
       rides.filter((ride) => ride.mode === mode).length;
     return {
       name,
       days,
-      isPartial: days < dates.length,
+      isPartial,
       trips: trips.length,
       rides: rides.length,
       subwayRides: countMode("Subway"),

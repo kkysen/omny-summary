@@ -77,6 +77,11 @@ export function formatHour(hour: number): string {
   return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
 }
 
+/** For when days don't start at midnight. */
+export function dayStartNote(dayStart: number): string {
+  return `A day starts at ${formatHour(dayStart)}, so earlier rides are in the day before.`;
+}
+
 export const WEEKDAY_NAMES = [
   "Monday",
   "Tuesday",
