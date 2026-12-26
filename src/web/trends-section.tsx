@@ -5,7 +5,7 @@ import { type TrendPoint, trends, type TrendUnit } from "../core/trends.ts";
 import { CAP_CALENDAR_NOTE } from "../display/cap-weeks.ts";
 import { formatCount, titleCase, WEEKDAY_NAMES } from "../display/format.ts";
 import {
-  MEASURES,
+  measuresFor,
   PAID,
   PER_RIDE,
   PER_WEEK,
@@ -27,12 +27,18 @@ import {
 } from "./zoom.ts";
 
 const UNITS = [
+  { unit: "day", name: "By day" },
   { unit: "week", name: "By week" },
   { unit: "month", name: "By month" },
   { unit: "year", name: "By year" },
 ] as const;
 
-const HEADERS = { year: "Year", month: "Month", week: "Week of" } as const;
+const HEADERS = {
+  year: "Year",
+  month: "Month",
+  week: "Week of",
+  day: "Day",
+} as const;
 
 function TrendTable({
   unit,
@@ -41,10 +47,15 @@ function TrendTable({
   readonly unit: TrendUnit;
   readonly points: readonly TrendPoint[];
 }) {
+  const isByDay = unit === "day";
+  // A day either has data or doesn't, which the dashes show.
+  const isStarred = ({ isPartial }: TrendPoint) => isPartial && !isByDay;
   // The bars show what's paid, so it's last, next to them.
   const measures = [
     RIDES,
-    ...(unit === "week" ? [] : [{ ...PER_WEEK, name: "Per week" }]),
+    ...(measuresFor(unit).includes(PER_WEEK)
+      ? [{ ...PER_WEEK, name: "Per week" }]
+      : []),
     { ...WEEKS_CAPPED, name: "Capped" },
     { ...SAVED, name: "Saved" },
     PER_RIDE,
@@ -55,11 +66,11 @@ function TrendTable({
       label={`Each ${unit}`}
       image={{
         title: titleCase(`Each ${unit}`),
-        notes: points.some(({ isPartial }) => isPartial) ? [PARTIAL_NOTE] : [],
+        notes: points.some(isStarred) ? [PARTIAL_NOTE] : [],
       }}
       columns={[
         { header: HEADERS[unit] },
-        { header: "Days", align: "right" },
+        ...(isByDay ? [] : [{ header: "Days", align: "right" as const }]),
         ...measures.map(({ name }) => ({
           header: name,
           align: "right" as const,
@@ -67,8 +78,8 @@ function TrendTable({
       ]}
       rows={points.map((point) => ({
         cells: [
-          `${pointName(point)}${point.isPartial ? "*" : ""}`,
-          formatCount(point.days),
+          `${pointName(point)}${isStarred(point) ? "*" : ""}`,
+          ...(isByDay ? [] : [formatCount(point.days)]),
           ...measures.map(({ text }) => (point.days === 0 ? "–" : text(point))),
         ],
         bar: point.totalFare,
@@ -80,16 +91,26 @@ function TrendTable({
 /** How much each press of a button zooms. */
 const ZOOM_STEP = 1.6;
 
+/** About 3 months, since years of days would be too narrow to see, mostly on a phone. */
+const FIRST_DAYS = 92;
+
+function firstView(count: number, unit: TrendUnit): View {
+  return unit === "day"
+    ? { start: Math.max(0, count - FIRST_DAYS), end: count }
+    : fullView(count);
+}
+
 /** The graphs' zoom, which starts over when `points` change. */
 function useView(
   points: readonly TrendPoint[],
+  unit: TrendUnit,
 ): [View, (change: (view: View) => View) => void] {
   const [zoomed, setZoomed] = useState<{
     readonly points: readonly TrendPoint[];
     readonly view: View;
   } | null>(null);
   const viewOf = (state: typeof zoomed) =>
-    state?.points === points ? state.view : fullView(points.length);
+    state?.points === points ? state.view : firstView(points.length, unit);
   return [
     viewOf(zoomed),
     (change) => setZoomed((state) => ({ points, view: change(viewOf(state)) })),
@@ -167,7 +188,7 @@ export function useGraphs(
     () => trends(summary, unit, weekStart),
     [summary, unit, weekStart],
   );
-  const [view, changeView] = useView(points);
+  const [view, changeView] = useView(points, unit);
   return { unit, setUnit, points, view, changeView };
 }
 
@@ -186,22 +207,19 @@ export function TrendsSection(props: TrendsSectionProps) {
   );
   const hasMissing = points.some(({ days }) => days === 0);
   const charts = (isMain: boolean) =>
-    MEASURES.filter(
-      (measure) =>
-        measure.isMain === isMain &&
-        // It's the same as the rides.
-        !(unit === "week" && measure === PER_WEEK),
-    ).map((measure) => (
-      // Without the unit and the weeks, a chart would keep its place from the other ones.
-      <Chart
-        key={`${measure.name} ${unit} ${weekStart}`}
-        measure={measure}
-        unit={unit}
-        points={points}
-        view={view}
-        onView={changeView}
-      />
-    ));
+    measuresFor(unit)
+      .filter((measure) => measure.isMain === isMain)
+      .map((measure) => (
+        // Without the unit and the weeks, a chart would keep its place from the other ones.
+        <Chart
+          key={`${measure.name} ${unit} ${weekStart}`}
+          measure={measure}
+          unit={unit}
+          points={points}
+          view={view}
+          onView={changeView}
+        />
+      ));
 
   return (
     <section>
@@ -276,7 +294,7 @@ export function TrendsSection(props: TrendsSectionProps) {
       <details>
         <summary>All the numbers</summary>
         <TrendTable unit={unit} points={points} />
-        {points.some(({ isPartial }) => isPartial) && (
+        {unit !== "day" && points.some(({ isPartial }) => isPartial) && (
           <p class="note">{PARTIAL_NOTE}</p>
         )}
       </details>

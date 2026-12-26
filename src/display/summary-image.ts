@@ -17,7 +17,7 @@ import type { Measure } from "./measures.ts";
 /** What can be left off of the image of a summary, since it's personal. */
 export interface ImageChoices {
   readonly money: boolean;
-  /** Without them, there are only months, so weeks away can't be seen either. */
+  /** Without them, there are only months, so days and weeks away can't be seen either. */
   readonly dates: boolean;
   /** When the user rides, which shows their routine. */
   readonly hours: boolean;

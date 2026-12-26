@@ -350,6 +350,51 @@ test("weeks can be graphed, starting on any day", async () => {
   expect(await pageText()).toContain("Each week of the cap");
 });
 
+test("days can be graphed, starting with the newest ones", async () => {
+  await load();
+  await clickButton("Try it with made-up data");
+  await waitForText("Over time");
+  await chooseUnit("By day");
+  await waitForText("Sep 05, 2026 to Dec 05, 2026. Drag a graph to move.");
+  const main = () =>
+    view.evaluate<string[]>(
+      "[...document.querySelector('.chart').querySelectorAll('.column')].map((column) => column.getAttribute('aria-label'))",
+    );
+  const days = await main();
+  expect(days).toHaveLength(92);
+  expect(days[0]).toStartWith("Sep 05, 2026, ");
+  expect(days.at(-1)).toStartWith("Dec 05, 2026, ");
+  const labels = () =>
+    view.evaluate<string[]>(
+      "[...document.querySelector('.chart').querySelectorAll('.label')].map((label) => label.textContent)",
+    );
+  expect(await labels()).toEqual(["Sep", "Oct", "Nov", "Dec", "2026"]);
+
+  // Once there's room, each day has its number.
+  for (let i = 0; i < 3; i++) {
+    await clickButton("+");
+  }
+  await waitFor(
+    "document.querySelector('.chart').querySelectorAll('.column').length < 30",
+  );
+  expect((await labels()).slice(-4)).toEqual([
+    "4",
+    "5",
+    "Nov 2026",
+    "Dec 2026",
+  ]);
+
+  await clickButton("Show all");
+  await waitForText("Or pinch a graph");
+  expect((await main()).length).toBeGreaterThan(1000);
+
+  // Without exact dates, days can't be on the image either.
+  await waitFor(`${IMAGE}.textContent.includes("Rides by Day")`);
+  await checkImage("Exact dates");
+  await waitFor(`${IMAGE}.textContent.includes("Rides by Month")`);
+  await waitForText("since days show when you were away");
+});
+
 test("the graphs zoom in and move together", async () => {
   await load();
   await clickButton("Try it with made-up data");

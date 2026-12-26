@@ -1,4 +1,4 @@
-import type { TrendPoint } from "../core/trends.ts";
+import type { TrendPoint, TrendUnit } from "../core/trends.ts";
 import type { LocalDate } from "../core/time.ts";
 import {
   formatCount,
@@ -9,7 +9,7 @@ import {
   MONTHS,
 } from "./format.ts";
 
-/** Something to graph for each year, month, or week. */
+/** Something to graph for each year, month, week, or day. */
 export interface Measure {
   readonly name: string;
   /** For when `name` isn't clear without the others. */
@@ -84,6 +84,13 @@ export const MEASURES: readonly Measure[] = [
   count("Bus rides", (point) => point.busRides),
   count("Free transfers", (point) => point.transfers),
 ];
+
+/** In a week or a day, the rides per week are only the rides again. */
+export function measuresFor(unit: TrendUnit): readonly Measure[] {
+  return unit === "week" || unit === "day"
+    ? MEASURES.filter((measure) => measure !== PER_WEEK)
+    : MEASURES;
+}
 
 /** `2026`, `Mar 2026`, or `Mar 02, 2026`. */
 export function pointName({ name }: TrendPoint): string {

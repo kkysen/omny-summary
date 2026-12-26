@@ -11,14 +11,14 @@ import {
 } from "./time.ts";
 import { capReachedDates } from "./weekly-cap.ts";
 
-export type TrendUnit = "year" | "month" | "week";
+export type TrendUnit = "year" | "month" | "week" | "day";
 
 /** The day that weeks start on, where 0 is Monday and 6 is Sunday, or `cap` for the weeks that OMNY counted. */
 export type WeekStart = number | "cap";
 
-/** One year, month, or week of a summary. */
+/** One year, month, week, or day of a summary. */
 export interface TrendPoint {
-  /** `YYYY`, `YYYY-MM`, or the week's first day as `YYYY-MM-DD`. */
+  /** `YYYY`, `YYYY-MM`, or the day, or the week's first one, as `YYYY-MM-DD`. */
   readonly name: string;
   /** How many of its days there's data for. With 0, there's no data, not no rides. */
   readonly days: number;
@@ -48,6 +48,8 @@ function pointOf(date: LocalDate, unit: TrendUnit, weekStart: number): string {
       return date.slice(0, 7);
     case "week":
       return startOfWeek(date, weekStart);
+    case "day":
+      return date;
   }
 }
 

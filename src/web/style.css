@@ -502,6 +502,10 @@ details > summary {
     padding: 16px 12px;
   }
 
+  .choice label {
+    padding: 6px 8px;
+  }
+
   th,
   td {
     padding-right: 12px;

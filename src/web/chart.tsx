@@ -25,6 +25,14 @@ const MAX_COLUMN_WIDTH = 24;
 const CORNER = 4;
 /** Enough for a label like `Jan`. */
 const MIN_MONTH_WIDTH = 28;
+/** Enough for a label like `28`. */
+const MIN_DAY_WIDTH = 20;
+
+/** If there's room for the days' numbers. */
+function hasDays(slot: number, unit: TrendUnit): boolean {
+  return unit === "day" && slot >= MIN_DAY_WIDTH;
+}
+
 /** If there's room for the months' names. A month has at least 4 weeks. */
 function hasMonths(slot: number, unit: TrendUnit): boolean {
   switch (unit) {
@@ -34,11 +42,15 @@ function hasMonths(slot: number, unit: TrendUnit): boolean {
       return slot >= MIN_MONTH_WIDTH;
     case "week":
       return slot * 4 >= MIN_MONTH_WIDTH;
+    case "day":
+      return slot * 28 >= MIN_MONTH_WIDTH;
   }
 }
 
 /** Enough for a label like `2026`. */
 const MIN_YEAR_WIDTH = 36;
+/** Enough for a label like `Jan 2026`. */
+const MIN_MONTH_YEAR_WIDTH = 64;
 
 /** How far a drag has to go before it's not a tap. */
 const MIN_DRAG = 5;
@@ -190,7 +202,7 @@ function Column({
   );
 }
 
-/** The height of a graph with month names, which is the most it can be. */
+/** The height of a graph with 2 rows of labels, which is the most it can be. */
 export const PLOT_HEIGHT = BASELINE + 40;
 
 /** Only what a graph looks like, inside of another `svg`. */
@@ -258,7 +270,7 @@ interface ChartProps {
 }
 
 /**
- * A column for each year, month, or week.
+ * A column for each year, month, week, or day.
  * Pointing at one, tapping it, or moving to it with the arrow keys shows its exact number.
  * Pinching, or scrolling with Ctrl held, zooms in, and then dragging moves it.
  */
@@ -548,7 +560,10 @@ interface XLabelsProps {
   readonly slot: number;
 }
 
-/** The months, if there's room, and each year under its first column. */
+/**
+ * The months, if there's room, and each year under its first column.
+ * If there's room for the days, they're above each month and its year instead.
+ */
 function XLabels({ points, unit, slot }: XLabelsProps) {
   const names = points.map(({ name }) => name.split("-"));
   const middleOf = (i: number) => LEFT + (i + 0.5) * slot;
@@ -563,16 +578,33 @@ function XLabels({ points, unit, slot }: XLabelsProps) {
       </g>
     );
   }
-  const showMonths = hasMonths(slot, unit);
-  // Several weeks start in the same month.
+  const showDays = hasDays(slot, unit);
+  const showMonths = !showDays && hasMonths(slot, unit);
+  const hasTwoRows = showDays || showMonths;
+  // Several weeks or days are in the same month.
   const monthStarts = names.flatMap(([, month], i) =>
     month === names[i - 1]?.[1] ? [] : [{ month, i }],
   );
-  const starts = names.flatMap(([year], i) =>
-    year === names[i - 1]?.[0] ? [] : [{ year, i }],
+  const groups = names.map(([year = "", month]) =>
+    showDays ? `${MONTHS[Number(month) - 1]} ${year}` : year,
   );
+  const starts = groups.flatMap((name, i) =>
+    name === groups[i - 1] ? [] : [{ name, i }],
+  );
+  const minWidth = showDays ? MIN_MONTH_YEAR_WIDTH : MIN_YEAR_WIDTH;
   return (
     <g aria-hidden="true">
+      {showDays &&
+        names.map(([, , day], i) => (
+          <text
+            key={points[i]?.name}
+            class="label"
+            x={middleOf(i)}
+            y={BASELINE + 17}
+          >
+            {Number(day)}
+          </text>
+        ))}
       {showMonths &&
         monthStarts.map(({ month, i }, n) => {
           const end = monthStarts[n + 1]?.i ?? points.length;
@@ -590,28 +622,28 @@ function XLabels({ points, unit, slot }: XLabelsProps) {
             )
           );
         })}
-      {starts.map(({ year, i }, n) => {
+      {starts.map(({ name, i }, n) => {
         const end = starts[n + 1]?.i ?? points.length;
-        // It would run into the next year's, or off the edge.
-        const fits = (end - i) * slot >= MIN_YEAR_WIDTH;
+        // It would run into the next one's, or off the edge.
+        const fits = (end - i) * slot >= minWidth;
         return (
-          <g key={year}>
+          <g key={name}>
             {i > 0 && (
               <line
                 class="year"
                 x1={LEFT + i * slot}
                 x2={LEFT + i * slot}
                 y1={BASELINE + 1}
-                y2={BASELINE + (showMonths ? 36 : 20)}
+                y2={BASELINE + (hasTwoRows ? 36 : 20)}
               />
             )}
             {fits && (
               <text
                 class="label start"
                 x={LEFT + i * slot + 5}
-                y={BASELINE + (showMonths ? 34 : 18)}
+                y={BASELINE + (hasTwoRows ? 34 : 18)}
               >
-                {year}
+                {name}
               </text>
             )}
           </g>

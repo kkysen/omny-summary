@@ -7,10 +7,9 @@ import { trends } from "../core/trends.ts";
 import { formatHour, WEEKDAYS } from "../display/format.ts";
 import {
   type Measure,
-  MEASURES,
+  measuresFor,
   PAID,
   PER_RIDE,
-  PER_WEEK,
   RIDES,
 } from "../display/measures.ts";
 import {
@@ -212,24 +211,22 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
     [summary, address.caps],
   );
 
-  // Weeks show when someone was away.
-  const { unit, points, view } =
-    choices.dates || graphs.unit !== "week"
-      ? graphs
-      : {
-          unit: "month" as const,
-          points: months,
-          view: fullView(months.length),
-        };
+  // Weeks and days show when someone was away.
+  const isTooExact =
+    !choices.dates && (graphs.unit === "week" || graphs.unit === "day");
+  const { unit, points, view } = !isTooExact
+    ? graphs
+    : {
+        unit: "month" as const,
+        points: months,
+        view: fullView(months.length),
+      };
   const facts = imageFacts(summary, choices);
   const dates = imageDates(summary, choices);
   const hidesHalf = hidesHalfFares(summary, choices);
   const hasMoney = showsMoney(summary, choices);
   const caps = hasCaps ? imageCaps(summary, choices, results) : [];
-  const possible = MEASURES.filter(
-    // It's the same as the rides.
-    (measure) => !(unit === "week" && measure === PER_WEEK),
-  );
+  const possible = measuresFor(unit);
   const shown = possible.filter(
     (measure) =>
       measures.has(measure) && canShowMeasure(measure, summary, choices),
@@ -388,9 +385,10 @@ export function SummaryImage({ summary, address, graphs }: SummaryImageProps) {
                 ? "People can still guess about what you paid from how many rides you took."
                 : ""}
           </p>
-          {!choices.dates && graphs.unit === "week" && (
+          {isTooExact && (
             <p class="note">
-              The graphs are by month, since weeks show when you were away.
+              The graphs are by month, since {graphs.unit}s show when you were
+              away.
             </p>
           )}
           <fieldset class="checks">

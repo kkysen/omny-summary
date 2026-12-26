@@ -80,6 +80,26 @@ test("a capped week counts in the month that reached the cap", async () => {
   ]);
 });
 
+test("each day, with ones missing data in between", async () => {
+  const summary = summarize([
+    await readCsv([
+      { time: "2025-02-27 08:00:00", fare: 290 },
+      { time: "2025-03-01 00:30:00", fare: 290 },
+      { time: "2025-03-01 23:30:00", fare: 290 },
+    ]),
+    await readCsv([{ time: "2025-03-03 08:00:00", fare: 290 }]),
+  ]);
+  expect(
+    trends(summary, "day").map(({ name, rides, days }) => [name, rides, days]),
+  ).toEqual([
+    ["2025-02-27", 1, 1],
+    ["2025-02-28", 0, 1],
+    ["2025-03-01", 2, 1],
+    ["2025-03-02", 0, 0],
+    ["2025-03-03", 1, 1],
+  ]);
+});
+
 test("weeks can start on any day", async () => {
   const summary = summarize([
     await readCsv([
